@@ -7,5 +7,25 @@
 @media(min-width:901px){.upd-banner{left:262px;margin:0 auto 0 0}}
 .brand-logo{width:150px;height:150px}
 .side-brand img{width:58px;height:58px;background:transparent}
-.content.home::after{content:"";position:fixed;top:76px;right:0;bottom:0;left:250px;background:url(assets/sunrise360-logo.png) center/min(64vmin,560px) no-repeat;opacity:.14;pointer-events:none;z-index:2}
-@media(max-width:900px){.content.home::after{left:0;background-size:min(80vmin,420px)}}
+.content::after{content:"";position:fixed;top:76px;right:0;bottom:0;left:250px;background:url(assets/sunrise360-logo.png) center/min(64vmin,560px) no-repeat;opacity:.14;pointer-events:none;z-index:2}
+@media(max-width:900px){.content::after{left:0;background-size:min(80vmin,420px)}}
+.letterhead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px 24px;margin:0 26px;padding:18px 0 14px;border-bottom:2px solid #2b2f6b;background:transparent}
+.lh-brand{display:flex;align-items:center;gap:16px}
+.lh-brand img{width:92px;height:92px;object-fit:contain;flex-shrink:0}
+.lh-name{display:flex;flex-direction:column;line-height:1.05;font-family:"Segoe UI",Arial,Helvetica,sans-serif}
+.lh-name b{font-size:40px;font-weight:600;color:#1e2552;letter-spacing:.5px}
+.lh-name span{font-size:25px;font-weight:600;color:#b8326a;margin-top:2px}
+.lh-name em{display:flex;align-items:center;gap:8px;font-style:normal;font-size:18px;font-weight:600;color:#1e2552;margin-top:9px}
+.lh-name em i{display:block;width:34px;height:2px;background:#1e2552}
+.lh-contact{list-style:none;margin:0;padding:0;font-size:12px;font-weight:600;color:#1e2552}
+.lh-contact li{display:flex;align-items:center;gap:8px;margin:5px 0}
+.lh-contact svg{color:#2b2f6b;flex-shrink:0}
+.brand-footer{position:relative;margin-top:30px;padding:0;font-size:inherit;color:#fff;text-align:center}
+.bf-wave{display:block;width:100%;height:62px;margin-bottom:-1px}
+.bf-body{background:#151b45;padding:2px 16px 18px}
+.bf-tag{display:flex;align-items:center;justify-content:center;gap:14px}
+.bf-tag b{font:italic 700 24px Georgia,"Times New Roman",serif;color:#fff}
+.bf-tag i{display:block;height:2px;width:min(18vw,150px);background:#c2416b}
+.bf-body small{display:block;margin-top:8px;color:#9aa5c8;font-size:11px}
+@media(max-width:900px){.letterhead{margin:0 16px}}
+@media(max-width:600px){.lh-brand img{width:64px;height:64px}.lh-name b{font-size:25px}.lh-name span{font-size:15px}.lh-name em{font-size:12px;gap:5px;margin-top:6px}.lh-name em i{width:16px}.lh-contact{font-size:11px;width:100%}.bf-tag b{font-size:18px}.bf-wave{height:44px}}
