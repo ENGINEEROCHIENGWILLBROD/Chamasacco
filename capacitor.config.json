@@ -1,0 +1,8 @@
+{
+  "appId": "org.sunrise360.chama",
+  "appName": "Sunrise 360 Chama",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
