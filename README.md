@@ -7,18 +7,19 @@ This repository builds two apps automatically on GitHub:
 
 The `www` folder is the app itself (screens, styling, logic). Both the Android and Windows apps have a copy of it built inside, so no website is needed and the demo preview works without internet.
 
-## How to get the apps
-1. Upload everything in this folder to your GitHub repository (branch `main`).
-2. Open the **Actions** tab. The two builds start by themselves (or run them with **Run workflow**).
-3. Wait until each shows a green tick (about 5–10 minutes).
-4. Open the finished run and download from **Artifacts**:
-   - `Sunrise-360-Chama-Android-APK` → unzip → install the `.apk` on the phone (allow "install unknown apps").
-   - `Sunrise-360-Chama-Windows-Installer` → unzip → run the `.exe`.
+## How the apps update themselves
+The Android and Windows apps open your published web app (GitHub Pages). Install each app once. After that:
+1. Upload changed files to GitHub (usually only files in `www/`).
+2. The **Publish App Updates** workflow publishes them (about 1 minute).
+3. Open the app: an **Update available** banner appears at the bottom. Tap **Update now**; the app updates, restarts and signs you back in.
 
-Windows may show "Windows protected your PC" because the installer is not code-signed: click **More info → Run anyway**.
+You only reinstall when native files change (`capacitor.config.json`, `electron/`, `package.json`, `resources/`). Those rebuild the APK/installer automatically, or run them from the **Actions** tab.
 
-## Updating the apps
-Change files in `www/`, commit to `main`, wait for the builds, and download/install the new versions.
+## First-time setup
+1. Repository **Settings → Pages → Source: GitHub Actions** (the repository must be public).
+2. **Actions → Publish App Updates → Run workflow**, wait for the green tick.
+3. **Actions → Build Android APK** and **Build Windows Installer → Run workflow**. Download each from **Artifacts** and install once.
+The first launch needs internet. After that the app keeps a saved copy and also works offline.
 
 ## Firebase (needed for real accounts and shared data)
 1. Create a Firebase project and add a Web App.

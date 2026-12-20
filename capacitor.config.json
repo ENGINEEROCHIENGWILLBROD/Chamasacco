@@ -3,6 +3,8 @@
   "appName": "Sunrise 360 Chama",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
+    "url": "__APP_URL__",
+    "androidScheme": "https",
+    "cleartext": false
   }
 }
