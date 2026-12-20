@@ -23,5 +23,5 @@ jobs:
       - run: npm run dist:win
       - uses: actions/upload-artifact@v4
         with:
-          name: Sunrise-360-Chama-Windows-Installer
+          name: Sunrise-360-Group-Windows-Installer
           path: dist/*.exe

@@ -46,5 +46,5 @@ jobs:
           ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Sunrise-360-Chama-Android-APK
+          name: Sunrise-360-Group-Android-APK
           path: android/app/build/outputs/apk/debug/*.apk
