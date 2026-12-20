@@ -2,7 +2,11 @@ const { app, BrowserWindow, protocol, net, Menu } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-// The app runs from files bundled inside the installer, served on a safe custom scheme.
+// The build replaces this with your GitHub Pages address, so the app always opens the latest published version.
+const REMOTE = '__APP_URL__';
+const LOCAL = 'app://sunrise/index.html';
+
+// Fallback copy bundled inside the installer (used when the web address cannot be reached).
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
 ]);
@@ -15,7 +19,13 @@ function createWindow() {
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false }
   });
-  win.loadURL('app://sunrise/index.html');
+  const useRemote = REMOTE.startsWith('http');
+  if (useRemote) {
+    win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
+      if (isMain && code !== -3 && !url.startsWith('app://')) win.loadURL(LOCAL);
+    });
+  }
+  win.loadURL(useRemote ? REMOTE : LOCAL);
 }
 
 app.whenReady().then(() => {
