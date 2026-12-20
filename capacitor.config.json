@@ -1,6 +1,6 @@
 {
   "appId": "org.sunrise360.chama",
-  "appName": "Sunrise 360 Chama",
+  "appName": "Sunrise 360 Group",
   "webDir": "www",
   "server": {
     "url": "__APP_URL__",

@@ -1,4 +1,4 @@
-# Sunrise 360 Chama — Version 1
+# Sunrise 360 Group — Version 1
 **Sunrise 360 Development Group — Together We Grow**
 
 This repository builds two apps automatically on GitHub:
