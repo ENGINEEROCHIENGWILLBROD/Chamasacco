@@ -21,12 +21,14 @@ You only reinstall when native files change (`capacitor.config.json`, `electron/
 3. **Actions → Build Android APK** and **Build Windows Installer → Run workflow**. Download each from **Artifacts** and install once.
 The first launch needs internet. After that the app keeps a saved copy and also works offline.
 
-## Firebase (needed for real accounts and shared data)
-1. Create a Firebase project and add a Web App.
-2. Paste its configuration into `www/firebase-config.js`.
-3. Enable Authentication → Email/Password, and create a Firestore Database.
-4. Tighten `firebase/firestore.rules` before real use (the included rule is a temporary baseline).
-Until Firebase is configured, only **Open demo preview** works and data stays on that one device.
+## Supabase (needed for real accounts and shared data)
+1. Create a project at supabase.com.
+2. In `supabase/schema.sql`, replace `you@example.com` with your email, then run the file in the SQL Editor.
+3. Authentication > Users > Add user: use the same email, set a password, tick auto-confirm.
+4. Turn off new sign-ups in the Authentication settings.
+5. Paste the Project URL and anon key into `www/supabase-config.js`.
+
+Until then, only **Open demo preview** works and data stays on that one device.
 
 ## Important before real financial use
 This is a Version 1 starter. Role-based security, audit history, backups, validation and approval workflows must be added and tested before entering real member or financial data. The Android build is a debug APK for testing; a Play Store release needs a signed build.
