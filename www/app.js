@@ -1,9 +1,8 @@
-import{firebaseConfig}from"./firebase-config.js";
-let signInWithEmailAndPassword,signOut,collection,addDoc,getDocs,serverTimestamp,doc,updateDoc,deleteDoc;
+import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",settings:"Settings"};
-let auth=null,db=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
+let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
 const fmt=n=>n?Number(n).toLocaleString("en-KE",{maximumFractionDigits:2}):"-";
@@ -21,19 +20,20 @@ const memberTotal=m=>Math.max(0,monthsSum(m)-m.depositDed-m.interestDed);
 const members=()=>records.members.map(norm);
 const totalContrib=()=>members().reduce((n,m)=>n+memberTotal(m),0)+sum(records.contributions);
 
-async function initFirebase(){if(!(firebaseConfig.apiKey&&!firebaseConfig.apiKey.startsWith("PASTE_")))return;try{const B="https://www.gstatic.com/firebasejs/10.14.1/";const[{initializeApp},A,F]=await Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js")]);({signInWithEmailAndPassword,signOut}=A);({collection,addDoc,getDocs,serverTimestamp,doc,updateDoc,deleteDoc}=F);const a=initializeApp(firebaseConfig);auth=A.getAuth(a);db=F.getFirestore(a);A.onAuthStateChanged(auth,u=>{if(u){user=u;showApp()}else if(!demo){$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}})}catch(e){console.error(e);toast("Could not reach Firebase. Check internet, or use the demo preview.")}}initFirebase();
+async function initSupabase(){const{url,anonKey}=supabaseConfig;if(!url||url.startsWith("PASTE_")||anonKey.startsWith("PASTE_"))return;try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");sb=createClient(url,anonKey);sb.auth.onAuthStateChange((_event,session)=>setTimeout(()=>{if(demo)return;const u=session?.user||null;if(u){if(user?.id!==u.id){user=u;showApp()}}else{user=null;$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}},0))}catch(e){console.error(e);toast("Could not reach Supabase. Check internet, or use the demo preview.")}}initSupabase();
 
-$("loginForm").onsubmit=async e=>{e.preventDefault();if(!auth)return toast("Firebase is not connected. Add Firebase settings, or use the demo preview.");try{await signInWithEmailAndPassword(auth,$("email").value,$("password").value)}catch(x){toast(x.message)}};
+$("loginForm").onsubmit=async e=>{e.preventDefault();if(!sb)return toast("Supabase is not connected. Add Supabase settings, or use the demo preview.");demo=false;try{const{error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)throw error}catch(x){toast(x.message)}};
 $("demoBtn").onclick=()=>{localStorage.setItem("sunrise360_wasDemo","1");demo=true;user={email:"Demo administrator"};showApp()};
-$("logoutBtn").onclick=async()=>{localStorage.removeItem("sunrise360_wasDemo");if(auth&&!demo)await signOut(auth);demo=false;$("appView").classList.add("hidden");$("authView").classList.remove("hidden")};
+$("logoutBtn").onclick=async()=>{localStorage.removeItem("sunrise360_wasDemo");if(sb&&!demo)await sb.auth.signOut();demo=false;user=null;$("appView").classList.add("hidden");$("authView").classList.remove("hidden")};
 $("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
 $("mainNav").onclick=e=>{let b=e.target.closest("[data-page]");if(!b)return;active=b.dataset.page;document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x===b));$("sidebar").classList.remove("open");render()};
 $("closeModal").onclick=closeModal;
 function closeModal(){$("modal").classList.add("hidden")}
 function showModal(title,html,wide){$("modalTitle").textContent=title;$("recordForm").innerHTML=html;$("recordForm").onsubmit=null;$("modal").querySelector(".modal-card").classList.toggle("wide",!!wide);$("modal").classList.remove("hidden")}
 
-async function showApp(){$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("year").textContent=new Date().getFullYear();$("connectionState").textContent=demo?"Demo preview":"Firebase connected";await load();render()}
-async function load(){if(demo){try{records={...records,...JSON.parse(localStorage.getItem("sunrise360_demo")||"{}")}}catch{}return}if(db)for(let k of Object.keys(records)){try{let s=await getDocs(collection(db,k));records[k]=s.docs.map(d=>({id:d.id,...d.data()}))}catch(e){console.warn(e)}}}
+async function showApp(){$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("year").textContent=new Date().getFullYear();$("connectionState").textContent=demo?"Demo preview":"Supabase connected";await load();render()}
+async function load(){if(demo){try{records={...records,...JSON.parse(localStorage.getItem("sunrise360_demo")||"{}")}}catch{}return}if(!sb)return;for(const k of Object.keys(records)){records[k]=[];try{for(let from=0;;from+=1000){const{data,error}=await sb.from(k).select("*").order("created_at").order("id").range(from,from+999);if(error)throw error;records[k].push(...data);if(data.length<1000)break}}catch(e){console.warn(e);toast("Could not load "+k+": "+e.message)}}}
+async function dbRun(query){const{data,error}=await query.select().single();if(error)throw error;return data}
 
 /* ---------- Generic tables (contributions, loans, transactions) ---------- */
 function table(k,a){if(!a.length)return'<div class="empty">No records yet. Add the first record.</div>';let cols=["date","member","amount","note"];return`<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${a.map(r=>`<tr>${cols.map(c=>`<td>${c==="amount"?money(r[c]):esc(r[c]??"—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
@@ -43,7 +43,7 @@ if(active==="dashboard")el.innerHTML=`<div class="page-head"><div><h2>Good day �
 else if(active==="members")renderMembers(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
-else el.innerHTML=`<div class="panel"><h2>Sunrise 360 Development Group</h2><p>Sunrise 360 Group · Together We Grow</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Firebase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Configure and test Firebase security rules before real financial use.</p></div>`;
+else el.innerHTML=`<div class="panel"><h2>Sunrise 360 Development Group</h2><p>Sunrise 360 Group · Together We Grow</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
 el.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openForm(b.dataset.add));if($("exportCsv"))$("exportCsv").onclick=exportCsv;if($("checkUpdate"))$("checkUpdate").onclick=async()=>{toast("Checking for updates…");const r=window.sunriseCheckUpdate?await window.sunriseCheckUpdate():"unavailable";toast(r==="available"?"Update available — tap Update now at the bottom":r==="latest"?"You are on the latest version":"Updates work in the installed app or the web address, not in this preview.")}}
 
 /* ---------- Members page ---------- */
@@ -80,9 +80,9 @@ f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(
 
 async function saveMember(data,id){
 if(demo){if(id){const i=records.members.findIndex(m=>m.id===id);records.members[i]={...records.members[i],...data,id}}else records.members.push({...data,id:"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)});saveLocal();return}
-if(id){await updateDoc(doc(db,"members",id),data);const i=records.members.findIndex(m=>m.id===id);records.members[i]={...records.members[i],...data}}
-else{const r=await addDoc(collection(db,"members"),{...data,createdAt:serverTimestamp()});records.members.push({...data,id:r.id})}}
-async function removeMember(id){if(!demo)await deleteDoc(doc(db,"members",id));records.members=records.members.filter(m=>m.id!==id);if(demo)saveLocal()}
+if(id){const row=await dbRun(sb.from("members").update(data).eq("id",id));const i=records.members.findIndex(m=>m.id===id);records.members[i]=row}
+else records.members.push(await dbRun(sb.from("members").insert(data)))}
+async function removeMember(id){if(!demo)await dbRun(sb.from("members").delete().eq("id",id));records.members=records.members.filter(m=>m.id!==id);if(demo)saveLocal()}
 
 /* ---------- Import from Excel ---------- */
 function startImport(){
@@ -120,7 +120,7 @@ $("recordForm").onsubmit=async e=>{e.preventDefault();const b=$("doImport");b.di
 function openForm(k){let fs=[["member","Member name","text"],["amount","Amount (KES)","number"],["date","Date","date"],["note","Notes / reference","text"]];
 showModal("Add "+k.slice(0,-1),`<div class="form-grid">${fs.map(([n,l,t])=>`<label>${l}<input name="${n}" type="${t}" ${n==="amount"?'min="0" step="0.01"':''} ${n==="date"?'value="'+new Date().toISOString().slice(0,10)+'"':''} required></label>`).join("")}</div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Save record</button></div>`);
 $("cancelForm").onclick=closeModal;
-$("recordForm").onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));if(d.amount)d.amount=Number(d.amount);try{if(demo){records[k].push(d);saveLocal()}else{await addDoc(collection(db,k),{...d,createdAt:serverTimestamp()});records[k].push(d)}closeModal();render();toast("Record saved")}catch(x){toast("Save failed: "+x.message)}}}
+$("recordForm").onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));if(d.amount)d.amount=Number(d.amount);try{if(demo){records[k].push(d);saveLocal()}else records[k].push(await dbRun(sb.from(k).insert(d)));closeModal();render();toast("Record saved")}catch(x){toast("Save failed: "+x.message)}}}
 
 /* ---------- Exports ---------- */
 function download(name,rows){let blob=new Blob(["\ufeff"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n")],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
