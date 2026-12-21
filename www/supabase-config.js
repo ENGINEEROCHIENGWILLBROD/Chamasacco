@@ -1,3 +1,1 @@
-// Supabase Dashboard > Project Settings > API.
-// Use the anon (publishable) key only. NEVER put the service_role or secret key here.
-export const supabaseConfig={url:"PASTE_PROJECT_URL",anonKey:"PASTE_ANON_KEY"};
+export const supabaseConfig={url:"https://iyfztlqdovkopuebowcf.supabase.co",anonKey:"sb_publishable_KzHpAA30RlHh1oJEHuJLrw_IaWEnTl5"};
