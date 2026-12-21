@@ -1,0 +1,129 @@
+import{supabaseConfig}from"./supabase-config.js";
+const $=id=>document.getElementById(id);
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",settings:"Settings"};
+let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
+let records={members:[],contributions:[],loans:[],transactions:[]};
+const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
+const fmt=n=>n?Number(n).toLocaleString("en-KE",{maximumFractionDigits:2}):"-";
+const toNum=v=>{if(typeof v==="number")return isFinite(v)?v:0;const n=parseFloat(String(v??"").replace(/[^0-9.\-]/g,""));return isFinite(n)?n:0};
+function toast(s){$("toast").textContent=s;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2800)}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function sum(a){return a.reduce((n,x)=>n+Number(x.amount||0),0)}
+function saveLocal(){localStorage.setItem("sunrise360_demo",JSON.stringify(records))}
+
+/* ---------- Members: data helpers ---------- */
+function blankMember(){return{name:"",phone:"",kin:"",kinPhone:"",months:Array(12).fill(0),depositDed:0,interestDed:0,loan:0,settled:""}}
+function norm(m){const b=blankMember();const o={...b,...m};o.months=Array.from({length:12},(_,i)=>toNum((m.months||[])[i]));o.depositDed=toNum(o.depositDed);o.interestDed=toNum(o.interestDed);o.loan=toNum(o.loan);o.settled=String(o.settled||"");return o}
+const monthsSum=m=>m.months.reduce((a,b)=>a+b,0);
+const memberTotal=m=>Math.max(0,monthsSum(m)-m.depositDed-m.interestDed);
+const members=()=>records.members.map(norm);
+const totalContrib=()=>members().reduce((n,m)=>n+memberTotal(m),0)+sum(records.contributions);
+
+async function initSupabase(){const{url,anonKey}=supabaseConfig;if(!url||url.startsWith("PASTE_")||anonKey.startsWith("PASTE_"))return;try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");sb=createClient(url,anonKey);sb.auth.onAuthStateChange((_event,session)=>setTimeout(()=>{if(demo)return;const u=session?.user||null;if(u){if(user?.id!==u.id){user=u;showApp()}}else{user=null;$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}},0))}catch(e){console.error(e);toast("Could not reach Supabase. Check internet, or use the demo preview.")}}initSupabase();
+
+$("loginForm").onsubmit=async e=>{e.preventDefault();if(!sb)return toast("Supabase is not connected. Add Supabase settings, or use the demo preview.");demo=false;try{const{error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)throw error}catch(x){toast(x.message)}};
+$("demoBtn").onclick=()=>{localStorage.setItem("sunrise360_wasDemo","1");demo=true;user={email:"Demo administrator"};showApp()};
+$("logoutBtn").onclick=async()=>{localStorage.removeItem("sunrise360_wasDemo");if(sb&&!demo)await sb.auth.signOut();demo=false;user=null;$("appView").classList.add("hidden");$("authView").classList.remove("hidden")};
+$("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
+$("mainNav").onclick=e=>{let b=e.target.closest("[data-page]");if(!b)return;active=b.dataset.page;document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x===b));$("sidebar").classList.remove("open");render()};
+$("closeModal").onclick=closeModal;
+function closeModal(){$("modal").classList.add("hidden")}
+function showModal(title,html,wide){$("modalTitle").textContent=title;$("recordForm").innerHTML=html;$("recordForm").onsubmit=null;$("modal").querySelector(".modal-card").classList.toggle("wide",!!wide);$("modal").classList.remove("hidden")}
+
+async function showApp(){$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("year").textContent=new Date().getFullYear();$("connectionState").textContent=demo?"Demo preview":"Supabase connected";await load();render()}
+async function load(){if(demo){try{records={...records,...JSON.parse(localStorage.getItem("sunrise360_demo")||"{}")}}catch{}return}if(!sb)return;for(const k of Object.keys(records)){records[k]=[];try{for(let from=0;;from+=1000){const{data,error}=await sb.from(k).select("*").order("created_at").order("id").range(from,from+999);if(error)throw error;records[k].push(...data);if(data.length<1000)break}}catch(e){console.warn(e);toast("Could not load "+k+": "+e.message)}}}
+async function dbRun(query){const{data,error}=await query.select().single();if(error)throw error;return data}
+
+/* ---------- Generic tables (contributions, loans, transactions) ---------- */
+function table(k,a){if(!a.length)return'<div class="empty">No records yet. Add the first record.</div>';let cols=["date","member","amount","note"];return`<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${a.map(r=>`<tr>${cols.map(c=>`<td>${c==="amount"?money(r[c]):esc(r[c]??"—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+
+function render(){let el=$("pageContent");$("pageTitle").textContent=pages[active];el.classList.toggle("home",active==="dashboard");
+if(active==="dashboard")el.innerHTML=`<div class="page-head"><div><h2>Good day 👋</h2><p>Here's the group's financial overview.</p></div><button class="btn solid" data-add="contributions">＋ Record contribution</button></div><div class="stats"><div class="stat"><small>Registered members</small><strong>${records.members.length}</strong></div><div class="stat"><small>Total contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans issued</small><strong>${money(sum(records.loans)+members().reduce((n,m)=>n+m.loan,0))}</strong></div><div class="stat"><small>Transactions</small><strong>${records.transactions.length+records.contributions.length}</strong></div></div><div class="panel"><h3>Recent contributions</h3>${table("contributions",records.contributions.slice(-5).reverse())}</div>`;
+else if(active==="members")renderMembers(el);
+else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
+else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
+else el.innerHTML=`<div class="panel"><h2>Sunrise 360 Development Group</h2><p>Sunrise 360 Group · Together We Grow</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
+el.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openForm(b.dataset.add));if($("exportCsv"))$("exportCsv").onclick=exportCsv;if($("checkUpdate"))$("checkUpdate").onclick=async()=>{toast("Checking for updates…");const r=window.sunriseCheckUpdate?await window.sunriseCheckUpdate():"unavailable";toast(r==="available"?"Update available — tap Update now at the bottom":r==="latest"?"You are on the latest version":"Updates work in the installed app or the web address, not in this preview.")}}
+
+/* ---------- Members page ---------- */
+function renderMembers(el){
+el.innerHTML=`<div class="page-head"><div><h2>Members</h2><p id="memberCount"></p></div><div class="head-actions"><button class="btn outline" id="importBtn">⬆ Import from Excel</button><button class="btn outline" id="exportMembers">⬇ Export CSV</button><button class="btn solid" id="addMember">＋ Add member</button></div></div>
+<div class="panel"><div class="toolbar"><input id="memberSearch" type="search" placeholder="🔍 Search by name, phone, next of kin…" autocomplete="off"><div class="chips" id="memberChips"></div></div><div id="memberTable"></div></div>`;
+$("memberSearch").value=memberQuery;$("memberSearch").oninput=e=>{memberQuery=e.target.value;renderMemberTable()};
+$("memberChips").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;memberFilter=b.dataset.f;renderMemberTable()};
+$("addMember").onclick=()=>openMember();$("importBtn").onclick=startImport;$("exportMembers").onclick=exportMembers;
+$("memberTable").onclick=e=>{const r=e.target.closest("[data-edit]");if(r)openMember(r.dataset.edit)};
+renderMemberTable()}
+
+function renderMemberTable(){
+const all=members(),q=memberQuery.trim().toLowerCase();
+const nLoan=all.filter(m=>m.loan>0).length,nSet=all.filter(m=>m.settled).length;
+$("memberChips").innerHTML=[["all","All ("+all.length+")"],["loan","With loan ("+nLoan+")"],["settled","Settled loans ("+nSet+")"]].map(([f,l])=>`<button type="button" class="chip${memberFilter===f?" on":""}" data-f="${f}">${l}</button>`).join("");
+let list=all.filter(m=>(memberFilter==="all"||(memberFilter==="loan"?m.loan>0:!!m.settled))&&(!q||[m.name,m.phone,m.kin,m.kinPhone,m.settled].join(" ").toLowerCase().includes(q)));
+$("memberCount").textContent=list.length===all.length?all.length+" registered members":"Showing "+list.length+" of "+all.length+" members";
+if(!all.length){$("memberTable").innerHTML='<div class="empty">No members yet. Tap “Import from Excel” to load your current list, or “Add member”.</div>';return}
+if(!list.length){$("memberTable").innerHTML='<div class="empty">No member matches your search.</div>';return}
+const tot=Array(12).fill(0);let dT=0,iT=0,gT=0,lT=0;
+const rows=list.map(m=>{const idx=all.indexOf(m)+1;m.months.forEach((v,i)=>tot[i]+=v);dT+=m.depositDed;iT+=m.interestDed;const t=memberTotal(m);gT+=t;lT+=m.loan;
+return`<tr data-edit="${esc(m.id)}"><td class="num sticky1">${idx}</td><td class="sticky2"><b>${esc(m.name)}</b></td><td>${esc(m.phone)||"-"}</td><td>${esc(m.kin)||"-"}</td><td>${esc(m.kinPhone)||"-"}</td>${m.months.map(v=>`<td class="num">${fmt(v)}</td>`).join("")}<td class="num">${fmt(m.depositDed)}</td><td class="num">${fmt(m.interestDed)}</td><td class="num tot">${fmt(t)}</td><td class="num">${fmt(m.loan)}</td><td class="settled">${esc(m.settled)||"-"}</td></tr>`}).join("");
+$("memberTable").innerHTML=`<div class="table-wrap member-wrap"><table class="member-table"><thead><tr><th class="sticky1">No.</th><th class="sticky2">Member</th><th>Phone</th><th>Next of kin</th><th>Next of kin no.</th>${MONTHS.map(x=>`<th class="num">${x}</th>`).join("")}<th class="num">Force/Vol loan deduction via deposit</th><th class="num">Force loan deduction via interest</th><th class="num">Totals</th><th class="num">Loan</th><th>Settled loan</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td class="sticky1"></td><td class="sticky2"><b>Total</b></td><td></td><td></td><td></td>${tot.map(v=>`<td class="num">${fmt(v)}</td>`).join("")}<td class="num">${fmt(dT)}</td><td class="num">${fmt(iT)}</td><td class="num tot">${fmt(gT)}</td><td class="num">${fmt(lT)}</td><td></td></tr></tfoot></table></div><p class="hint">Tap a row to edit or delete a member. Totals = months − loan deductions.</p>`}
+
+function openMember(id){
+const old=id?members().find(m=>m.id===id):null,m=old||blankMember();
+showModal(old?"Edit member":"Add member",`<div class="form-grid"><label>Full name<input name="name" required></label><label>Phone number<input name="phone" type="tel"></label><label>Next of kin<input name="kin"></label><label>Next of kin number<input name="kinPhone" type="tel"></label></div><h4 class="form-sec">Monthly contributions (KES)</h4><div class="form-grid months">${MONTHS.map((x,i)=>`<label>${x}<input name="m${i}" type="number" step="0.01"></label>`).join("")}</div><h4 class="form-sec">Loan</h4><div class="form-grid"><label>Force/Vol loan deduction via deposit<input name="depositDed" type="number" step="0.01"></label><label>Force loan deduction via interest<input name="interestDed" type="number" step="0.01"></label><label>Loan balance<input name="loan" type="number" step="0.01"></label><label>Settled loan note<input name="settled" placeholder="e.g. Settled Gube's loan balance"></label></div><div class="modal-actions">${old?'<button type="button" class="btn danger" id="delMember">Delete</button>':""}<button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Save member</button></div>`,true);
+const f=$("recordForm");const set=(n,v)=>{if(v)f.elements[n].value=v};
+set("name",m.name);set("phone",m.phone);set("kin",m.kin);set("kinPhone",m.kinPhone);m.months.forEach((v,i)=>set("m"+i,v));set("depositDed",m.depositDed);set("interestDed",m.interestDed);set("loan",m.loan);set("settled",m.settled);
+$("cancelForm").onclick=closeModal;
+if(old)$("delMember").onclick=async e=>{const b=e.target;if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to confirm";return}try{await removeMember(id);closeModal();render();toast("Member deleted")}catch(x){toast("Delete failed: "+x.message)}};
+f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));const data={name:d.name.trim(),phone:d.phone.trim(),kin:d.kin.trim(),kinPhone:d.kinPhone.trim(),months:MONTHS.map((_,i)=>toNum(d["m"+i])),depositDed:toNum(d.depositDed),interestDed:toNum(d.interestDed),loan:toNum(d.loan),settled:d.settled.trim()};try{await saveMember(data,id);closeModal();render();toast("Member saved")}catch(x){toast("Save failed: "+x.message)}}}
+
+async function saveMember(data,id){
+if(demo){if(id){const i=records.members.findIndex(m=>m.id===id);records.members[i]={...records.members[i],...data,id}}else records.members.push({...data,id:"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)});saveLocal();return}
+if(id){const row=await dbRun(sb.from("members").update(data).eq("id",id));const i=records.members.findIndex(m=>m.id===id);records.members[i]=row}
+else records.members.push(await dbRun(sb.from("members").insert(data)))}
+async function removeMember(id){if(!demo)await dbRun(sb.from("members").delete().eq("id",id));records.members=records.members.filter(m=>m.id!==id);if(demo)saveLocal()}
+
+/* ---------- Import from Excel ---------- */
+function startImport(){
+if(!window.XLSX)return toast("Excel reader did not load. Restart the app and try again.");
+const inp=document.createElement("input");inp.type="file";inp.accept=".xlsx,.xls,.csv";
+inp.onchange=async()=>{const file=inp.files[0];if(!file)return;try{const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});const res=parseWorkbook(wb);if(!res)return toast("Could not find a members table. It needs a header row with “Members list” and month names.");previewImport(res,file.name)}catch(x){console.error(x);toast("Could not read that file: "+x.message)}};
+inp.click()}
+
+function parseWorkbook(wb){
+for(const sn of wb.SheetNames){
+const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:"",raw:true});
+const hi=rows.findIndex(r=>{const h=r.map(c=>String(c).toLowerCase().trim());return h.some(x=>/^(members?( list)?|names?|member name|full name)$/.test(x))&&h.some(x=>x.startsWith("jan"))});
+if(hi<0)continue;
+const h=rows[hi].map(c=>String(c).toLowerCase().replace(/\s+/g," ").trim());
+const find=fn=>h.findIndex(fn),kinWord=x=>/kin/.test(x),numWord=x=>/(\bno\b|no\.|number|phone|tel|contact|mobile)/.test(x);
+const col={name:find(x=>/member|name/.test(x)&&!kinWord(x)),phone:find(x=>/phone|mobile|tel|contact/.test(x)&&!kinWord(x)),kin:find(x=>kinWord(x)&&!numWord(x)),kinPhone:find(x=>kinWord(x)&&numWord(x)),dep:find(x=>/deposit/.test(x)),int:find(x=>/interest/.test(x)),loan:find(x=>/^loan( balance)?$/.test(x)),settled:find(x=>/settled|remark|note/.test(x)),months:MONTHS.map(m=>find(x=>x.startsWith(m.toLowerCase())))};
+if(col.settled<0&&col.loan>=0&&!h[col.loan+1])col.settled=col.loan+1;
+const cell=(r,i)=>i>=0?r[i]:"",txt=v=>String(v??"").trim();
+const phone=v=>{let s=txt(v).replace(/\.0$/,"");if(/^[17]\d{8}$/.test(s))s="0"+s;return s};
+const out=[];
+for(const r of rows.slice(hi+1)){const name=txt(cell(r,col.name));if(!name||/^(total|totals|grand total)/i.test(name))continue;
+let settled=txt(cell(r,col.settled));if(/^[-\d.,\s]*$/.test(settled))settled="";
+out.push({name,phone:phone(cell(r,col.phone)),kin:txt(cell(r,col.kin)),kinPhone:phone(cell(r,col.kinPhone)),months:col.months.map(i=>toNum(cell(r,i))),depositDed:toNum(cell(r,col.dep)),interestDed:toNum(cell(r,col.int)),loan:toNum(cell(r,col.loan)),settled})}
+if(out.length)return{sheet:sn,list:out,missing:[["phone",col.phone],["next of kin",col.kin],["next of kin no.",col.kinPhone]].filter(x=>x[1]<0).map(x=>x[0])}}
+return null}
+
+function previewImport({sheet,list,missing},fname){
+const have=new Map(members().map(m=>[m.name.toLowerCase(),m]));
+const upd=list.filter(x=>have.has(x.name.toLowerCase())).length,add=list.length-upd,set=list.filter(x=>x.settled).length;
+showModal("Import from Excel",`<p><b>${esc(fname)}</b> · sheet “${esc(sheet)}”</p><p>Found <b>${list.length}</b> members: <b>${add}</b> new, <b>${upd}</b> already in the app (same name → updated). ${set?`<b>${set}</b> have a settled loan note.`:""}</p>${missing.length?`<p class="hint">Not in the file (left blank, add later): ${missing.join(", ")}.</p>`:""}<div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid" id="doImport">Import ${list.length} members</button></div>`);
+$("cancelForm").onclick=closeModal;
+$("recordForm").onsubmit=async e=>{e.preventDefault();const b=$("doImport");b.disabled=true;let n=0;try{for(const x of list){const old=have.get(x.name.toLowerCase());const data=old?{...x,phone:x.phone||old.phone,kin:x.kin||old.kin,kinPhone:x.kinPhone||old.kinPhone}:x;await saveMember(data,old?old.id:undefined);n++;if(n%10===0)b.textContent="Importing "+n+"/"+list.length+"…"}closeModal();render();toast("Imported "+n+" members")}catch(x){console.error(x);b.disabled=false;toast("Import stopped after "+n+": "+x.message)}}}
+
+/* ---------- Generic add form (contributions, loans, transactions) ---------- */
+function openForm(k){let fs=[["member","Member name","text"],["amount","Amount (KES)","number"],["date","Date","date"],["note","Notes / reference","text"]];
+showModal("Add "+k.slice(0,-1),`<div class="form-grid">${fs.map(([n,l,t])=>`<label>${l}<input name="${n}" type="${t}" ${n==="amount"?'min="0" step="0.01"':''} ${n==="date"?'value="'+new Date().toISOString().slice(0,10)+'"':''} required></label>`).join("")}</div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Save record</button></div>`);
+$("cancelForm").onclick=closeModal;
+$("recordForm").onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));if(d.amount)d.amount=Number(d.amount);try{if(demo){records[k].push(d);saveLocal()}else records[k].push(await dbRun(sb.from(k).insert(d)));closeModal();render();toast("Record saved")}catch(x){toast("Save failed: "+x.message)}}}
+
+/* ---------- Exports ---------- */
+function download(name,rows){let blob=new Blob(["\ufeff"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n")],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
+function exportMembers(){download("sunrise360-members.csv",[["No","Member","Phone","Next of kin","Next of kin no.",...MONTHS,"Force/Vol loan deduction via deposit","Force loan deduction via interest","Totals","Loan","Settled loan"],...members().map((m,i)=>[i+1,m.name,m.phone,m.kin,m.kinPhone,...m.months,m.depositDed,m.interestDed,memberTotal(m),m.loan,m.settled])])}
+function exportCsv(){let rows=[["type","name/member","phone","email","amount","date","note"]];for(let[k,a]of Object.entries(records))for(let r of a){const m=k==="members"?norm(r):null;rows.push([k,r.name||r.member||"",r.phone||"",r.email||"",m?memberTotal(m):r.amount||"",r.date||"",r.note||m?.settled||""])}download("sunrise360-group.csv",rows)}
+
