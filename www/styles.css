@@ -7,7 +7,7 @@
 @media(min-width:901px){.upd-banner{left:262px;margin:0 auto 0 0}}
 .brand-logo{width:150px;height:150px}
 .side-brand img{width:58px;height:58px;background:transparent}
-.content::after{content:"";position:fixed;top:76px;right:0;bottom:0;left:250px;background:url(assets/sunrise360-logo.png) center/min(64vmin,560px) no-repeat;opacity:.17;pointer-events:none;z-index:0}
+.content::after{content:"";position:fixed;top:76px;right:0;bottom:0;left:250px;background:url(assets/sunrise360-logo.png) center/min(64vmin,560px) no-repeat;opacity:.14;pointer-events:none;z-index:2}
 @media(max-width:900px){.content::after{left:0;background-size:min(80vmin,420px)}}
 .letterhead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px 24px;margin:0 26px;padding:18px 0 14px;border-bottom:2px solid #2b2f6b;background:transparent}
 .lh-brand{display:flex;align-items:center;gap:16px}
@@ -29,5 +29,3 @@
 .bf-body small{display:block;margin-top:8px;color:#9aa5c8;font-size:11px}
 @media(max-width:900px){.letterhead{margin:0 16px}}
 @media(max-width:600px){.lh-brand img{width:64px;height:64px}.lh-name b{font-size:25px}.lh-name span{font-size:15px}.lh-name em{font-size:12px;gap:5px;margin-top:6px}.lh-name em i{width:16px}.lh-contact{font-size:11px;width:100%}.bf-tag b{font-size:18px}.bf-wave{height:44px}}
-.content>*,.letterhead,.brand-footer{position:relative;z-index:1}
-.stat,.panel{background:rgba(255,255,255,.7)}
