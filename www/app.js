@@ -103,6 +103,8 @@ else if(!me){toast("This account has no access. Contact the super admin.");await
 else localStorage.setItem(key,me.role);
 if(SUPERAPP&&me.role!=="super_admin"){toast("This app is for the super admin only.");await sb.auth.signOut();showLogin();return}
 if(me.role==="chairman"&&me.org_status!==undefined&&me.org_status!=="active"){toast(me.org_status?"Your organization is "+me.org_status+". Contact the super admin.":"No organization is assigned to you. Contact the super admin.");await sb.auth.signOut();showLogin();return}
+if(me.role==="chairman"){const{data:state}=await sb.rpc("chama_sync");if(user?.id!==id)return;if(state?.blocked){await blockClient(state.blocked);return}}
+document.getElementById("blockScreen")?.remove();
 if(me.role==="chairman"){const{data:locked}=await sb.rpc("is_locked");if(locked===true){toast("The platform is temporarily locked. Please try again later.");await sb.auth.signOut();showLogin();return}}
 await loadConfig();
 if(me.role==="chairman"&&config.maintenance){toast(config.maintenance_message||"The system is under maintenance. Please try again later.");await sb.auth.signOut();showLogin();return}
@@ -304,7 +306,7 @@ async function chamaSync(){
 if(!user||demo||!syncTimer)return;const id=user.id;
 const{data:d,error}=await sb.rpc("chama_sync");
 if(error||!d||user?.id!==id||!syncTimer)return;
-if(d.blocked){await sb.auth.signOut();showLogin();toast(d.blocked);return}
+if(d.blocked){await blockClient(d.blocked);return}
 const now=JSON.stringify(d);if(now===syncSeen)return;syncSeen=now;
 const o=d.org;supportInfo=d.support||{};
 document.querySelector(".side-brand b").textContent=o.founder?"Sunrise 360":o.name;
@@ -320,6 +322,16 @@ if(!o.founder&&left!==null&&left<=14)lines.push(`Your ${o.plan} subscription end
 if(d.readonly.length)lines.push(`As ${d.role} you can view but not change: ${d.readonly.join(", ")}.`);
 if(lines.length){const n=document.createElement("div");n.id="syncNote";n.className="sync-note";n.textContent=lines.join(" ");$("pageContent").before(n)}
 showNotices("chairman",d.notices)}
+
+/* ---------- Blocked screen ---------- */
+const blockKinds=[[/^Your (account|organization) is suspended/,"SUSPENDED"],[/^Your organization is deactivated/,"DEACTIVATED"],[/^Your organization is pending/,"PENDING ACTIVATION"],[/^Your subscription has expired/,"SUBSCRIPTION EXPIRED"],[/^The platform is temporarily locked/,"LOCKDOWN"],[/^(Your account no longer|No organization)/,"ACCESS REMOVED"]];
+async function blockClient(reason){
+const title=blockKinds.find(([r])=>r.test(reason))?.[1]||"MAINTENANCE";
+document.getElementById("blockScreen")?.remove();
+const s=document.createElement("div");s.id="blockScreen";s.setAttribute("role","alertdialog");
+s.innerHTML=`<div class="block-sign">⛔</div><h1>${title}</h1>${title==="MAINTENANCE"?`<p>${esc(reason)}</p>`:""}<p class="block-ask">Kindly contact your Super Admin</p><a href="tel:+254762517107">📞 Call: +254762517107</a><a href="whatsapp://send?phone=254718169936">💬 WhatsApp: +254718169936</a><button type="button">Try again</button>`;
+s.querySelector("button").onclick=()=>s.remove();
+document.body.append(s);stopSync();await sb.auth.signOut();showLogin()}
 
 /* ---------- Messages shown to client administrators ---------- */
 async function showNotices(role,given){
