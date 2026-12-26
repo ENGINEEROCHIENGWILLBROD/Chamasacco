@@ -32,8 +32,16 @@ function closeModal(){$("modal").classList.add("hidden")}
 function showModal(title,html,wide){$("modalTitle").textContent=title;$("recordForm").innerHTML=html;$("recordForm").onsubmit=null;$("modal").querySelector(".modal-card").classList.toggle("wide",!!wide);$("modal").classList.remove("hidden")}
 
 /* ---------- Roles and first sign-in ---------- */
-function setRole(r){window.SUNRISE_ROLE=r;$("navChairmen").classList.toggle("hidden",r!=="super_admin")}
-function showLogin(){user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
+const SUPERAPP=new URLSearchParams(location.search).get("app")==="superadmin";
+if(SUPERAPP){document.title="Chamas & Saccos Super Admin";$("authView").classList.add("superapp");const i=$("authView").querySelector(".brand-logo");i.src="assets/superadmin-logo.png";i.alt="Chamas & Saccos Super Admin"}
+function setBrand(boss){
+const logo="assets/"+(boss?"superadmin-logo.png":"sunrise360-logo.png");
+document.querySelectorAll(".side-brand img,.lh-brand img").forEach(i=>{i.src=logo;i.alt=boss?"Chamas & Saccos Super Admin":"Sunrise 360 Development Group"});
+document.querySelector(".side-brand b").textContent=boss?"Chamas & Saccos":"Sunrise 360";
+document.querySelector(".side-brand small").textContent=boss?"Super Admin":"Group Management";
+$("appView").classList.toggle("superadmin",boss)}
+function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin")}
+function showLogin(){$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
 const id=user.id,key="sunrise360_role_"+id;
 const{data,error}=await sb.rpc("my_access");
@@ -42,6 +50,7 @@ let me=data?.[0];
 if(error){const c=localStorage.getItem(key);me={role:c,must_change_password:false};if(error.code==="PGRST202")toast("Super admin setup is not finished. Run superadmin.sql in Supabase.")}
 else if(!me){toast("This account has no access. Contact the super admin.");await sb.auth.signOut();return}
 else localStorage.setItem(key,me.role);
+if(SUPERAPP&&me.role!=="super_admin"){toast("This app is for the super admin only.");await sb.auth.signOut();showLogin();return}
 if(me.must_change_password){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("newPassForm").classList.remove("hidden");return}
 setRole(me.role);await showApp()}
 async function adminCall(body){
