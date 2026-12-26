@@ -1,0 +1,27 @@
+name: Build Super Admin Installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['superadmin-builder.json', '.github/workflows/build-superadmin.yml']
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Point the app at your GitHub Pages address
+        shell: bash
+        run: |
+          OWNER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr 'A-Z' 'a-z')
+          REPO="${GITHUB_REPOSITORY#*/}"
+          sed -i "s#__APP_URL__#https://${OWNER}.github.io/${REPO}/#" electron/main.cjs
+          grep -n "github.io" electron/main.cjs
+      - run: npm install
+      - run: npx electron-builder --win nsis --publish never --config superadmin-builder.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Super-Admin-Windows-Installer
+          path: dist/*.exe
