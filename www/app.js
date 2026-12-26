@@ -22,7 +22,7 @@ const totalContrib=()=>members().reduce((n,m)=>n+memberTotal(m),0)+sum(records.c
 
 async function initSupabase(){const{url,anonKey}=supabaseConfig;if(!url||url.startsWith("PASTE_")||anonKey.startsWith("PASTE_"))return;try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");sb=createClient(url,anonKey);sb.auth.onAuthStateChange((_event,session)=>setTimeout(()=>{if(demo)return;const u=session?.user||null;if(u){if(user?.id!==u.id){user=u;enter()}}else showLogin()},0))}catch(e){console.error(e);toast("Could not reach Supabase. Check internet, or use the demo preview.")}}initSupabase();
 
-$("loginForm").onsubmit=async e=>{e.preventDefault();if(!sb)return toast("Supabase is not connected. Add Supabase settings, or use the demo preview.");demo=false;try{const{error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)throw error}catch(x){toast(x.message)}};
+$("loginForm").onsubmit=async e=>{e.preventDefault();if(!sb)return toast("Supabase is not connected. Add Supabase settings, or use the demo preview.");demo=false;try{const{error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)throw error;sb.rpc("record_login",{p_device:/Electron/.test(navigator.userAgent)?"Windows app":/Android/.test(navigator.userAgent)?"Android":"Web browser"}).then(()=>{},()=>{})}catch(x){toast(x.message)}};
 $("demoBtn").onclick=()=>{localStorage.setItem("sunrise360_wasDemo","1");demo=true;user={email:"Demo administrator"};showApp()};
 $("logoutBtn").onclick=async()=>{localStorage.removeItem("sunrise360_wasDemo");if(sb&&!demo)await sb.auth.signOut();demo=false;showLogin()};
 $("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
@@ -90,7 +90,7 @@ b.disabled=true;try{const email=user.email;await adminCall({action:"set_password
 
 /* ---------- Super admin: Chamas & Saccos ---------- */
 let orgFilter="all",orgQuery="";
-async function rpc(name,args){const{data,error}=await sb.rpc(name,args);if(error)throw new Error(error.code==="PGRST202"?"Run supabase/organizations.sql in Supabase first.":error.message);return data}
+async function rpc(name,args){const{data,error}=await sb.rpc(name,args);if(error)throw new Error(error.code==="PGRST202"?"Run the latest SQL file in Supabase first.":error.message);return data}
 const day=d=>d?new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"—";
 const kindName=k=>k==="sacco"?"Sacco":"Chama";
 const adminNames=o=>o.admins.map(a=>a.name||a.email).join(", ")||"Not assigned";
@@ -130,21 +130,32 @@ $("cancelForm").onclick=closeModal;
 $("recordForm").onsubmit=async e=>{e.preventDefault();try{await rpc("org_delete",{p_id:o.id,p_confirm:e.target.elements.confirm.value});closeModal();render();toast("Organization deleted")}catch(x){toast(x.message)}}}
 
 /* ---------- Super admin: chairman accounts ---------- */
-const clientStatus=c=>c.suspended?["Suspended","suspended"]:c.must_change_password?(c.expired?["Temporary password expired","deactivated"]:[c.last_sign_in_at?"Password not changed":"Invited","pending"]):c.profile_done?["Active","active"]:["Profile not completed","pending"];
+let clientQuery="";
+const when=d=>d?new Date(d).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"Never";
+const clientStatus=c=>c.revoked_at?["Revoked","deactivated"]:c.suspended?["Suspended","suspended"]:c.must_change_password?(c.expired?["Temporary password expired","deactivated"]:[c.last_sign_in_at?"Password not changed":"Invited","pending"]):c.profile_done?["Active","active"]:["Profile not completed","pending"];
 async function renderChairmen(el){
-el.innerHTML=`<div class="page-head"><div><h2>Client accounts</h2><p>Register client administrators and issue their logins.</p></div><button class="btn solid" id="addChair">＋ Register client administrator</button></div><div class="panel org-panel" id="chairList">Loading…</div>`;
+el.innerHTML=`<div class="page-head"><div><h2>Client accounts</h2><p>Register client administrators and issue their logins.</p></div><button class="btn solid" id="addChair">＋ Register client administrator</button></div><div class="panel org-panel"><div class="toolbar"><input id="clientSearch" type="search" placeholder="Search by name, email or organization…" autocomplete="off"></div><div id="chairList">Loading…</div></div>`;
 $("addChair").onclick=()=>openChair();
 const box=$("chairList");let all;
 try{all=await rpc("client_list")}catch(x){box.textContent=x.message;return}
 if(!box.isConnected)return;
-box.innerHTML=all.length?`<div class="table-wrap"><table class="org-table"><thead><tr><th>Client</th><th>Organization</th><th>Role</th><th>Status</th><th>Last login</th><th>Actions</th></tr></thead><tbody>${all.map(c=>{const[label,tone]=clientStatus(c);return`<tr><td><b>${esc(c.full_name||c.email)}</b><br><small>${esc(c.email)}${c.phone?" · "+esc(c.phone):""}</small></td><td>${esc(c.org_name||"Not assigned")}</td><td>${esc(c.client_role)}</td><td><span class="badge s-${tone}">${label}</span></td><td>${c.last_sign_in_at?new Date(c.last_sign_in_at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"Never"}</td><td><div class="acts" data-email="${esc(c.email)}">${c.must_change_password?'<button class="btn outline" data-act="resend">Resend invitation</button>':'<button class="btn outline" data-act="reset">Reset password</button>'}<button class="btn outline" data-act="${c.suspended?"activate":"suspend"}">${c.suspended?"Activate":"Suspend"}</button><button class="btn danger" data-act="remove">Remove</button></div></td></tr>`}).join("")}</tbody></table></div>`:'<p class="p-none">No client administrator yet.</p>';
+function draw(){const q=clientQuery.trim().toLowerCase(),list=all.filter(c=>!q||[c.full_name,c.email,c.org_name].join(" ").toLowerCase().includes(q));
+box.innerHTML=list.length?`<div class="table-wrap"><table class="org-table"><thead><tr><th>Client</th><th>Organization</th><th>Role</th><th>Status</th><th>Last login</th><th>Actions</th></tr></thead><tbody>${list.map(c=>{const[label,tone]=clientStatus(c);return`<tr><td><b>${esc(c.full_name||c.email)}</b><br><small>${esc(c.email)}${c.phone?" · "+esc(c.phone):""}</small></td><td>${esc(c.org_name||"Not assigned")}</td><td>${esc(c.client_role)}</td><td><span class="badge s-${tone}">${label}</span></td><td>${c.last_sign_in_at?new Date(c.last_sign_in_at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"Never"}</td><td><div class="acts" data-email="${esc(c.email)}"><button class="btn outline" data-act="view">View</button>${c.revoked_at?'<button class="btn danger" data-act="remove">Delete record</button>':`${c.must_change_password?'<button class="btn outline" data-act="resend">Resend invitation</button>':'<button class="btn outline" data-act="reset">Reset password</button>'}<button class="btn outline" data-act="${c.suspended?"activate":"suspend"}">${c.suspended?"Reactivate":"Suspend"}</button><button class="btn danger" data-act="revoke">Revoke access</button>`}</div></td></tr>`}).join("")}</tbody></table></div>`:'<p class="p-none">No client administrator found.</p>'}
+$("clientSearch").value=clientQuery;$("clientSearch").oninput=e=>{clientQuery=e.target.value;draw()};draw();
 box.onclick=async e=>{const b=e.target.closest("[data-act]");if(!b)return;const act=b.dataset.act,email=b.parentElement.dataset.email,c=all.find(x=>x.email===email);
+if(act==="view")return viewClient(c);
 if(act!=="activate"&&b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap to confirm";return}
 b.disabled=true;try{
 if(act==="suspend"||act==="activate"){await rpc("client_suspend",{p_email:email,p_suspended:act==="suspend"});toast(act==="suspend"?"Account suspended":"Account activated");render()}
-else if(act==="remove"){await adminCall({action:"remove",email});toast("Account removed");render()}
+else if(act==="remove"){await adminCall({action:"remove",email});toast("Record deleted");render()}
+else if(act==="revoke"){await rpc("client_revoke",{p_email:email});toast("Access revoked");render()}
 else{const r=await adminCall({action:"reset",email});render();showTemp({...r,name:c.full_name,phone:c.phone,org:c.org_name})}
 }catch(x){toast(x.message);b.disabled=false}}}
+async function viewClient(c){
+const rows=[["Name",c.full_name||"—"],["Email",c.email],["Phone",c.phone||"—"],["Organization",c.org_name||"Not assigned"],["Role",c.client_role],["Status",clientStatus(c)[0]],["Account created",when(c.created_at)],["Last login",when(c.last_sign_in_at)]];
+showModal("Account details",`${rows.map(([k,v])=>`<p class="d-row"><span>${k}</span><b>${esc(v)}</b></p>`).join("")}<h3>Login history</h3><div id="logins">Loading…</div><div class="modal-actions"><button type="button" class="btn solid" id="closeView">Close</button></div>`);
+$("closeView").onclick=closeModal;
+const box=$("logins");try{const l=await rpc("client_logins",{p_email:c.email});box.innerHTML=l.length?l.map(x=>`<p class="d-row"><span>${esc(x.device)}</span><b>${when(x.at)}</b></p>`).join(""):'<p class="p-none">No sign-ins recorded yet.</p>'}catch(x){box.textContent=x.message}}
 async function openChair(orgId){
 let orgs;try{orgs=await rpc("org_list")}catch(x){return toast(x.message)}
 if(!orgs.length)return toast("Register a Chama or Sacco first.");
