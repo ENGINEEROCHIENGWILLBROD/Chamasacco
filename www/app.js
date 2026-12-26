@@ -1,7 +1,7 @@
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",security:"Security & Access",logs:"Activity Logs",notices:"Notifications",usage:"Usage & Monitoring",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",security:"Security & Access",logs:"Activity Logs",notices:"Notifications",support:"Support",usage:"Usage & Monitoring",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -303,6 +303,36 @@ $("mailAll").onclick=()=>{location.href=`mailto:?bcc=${people.map(p=>encodeURICo
 document.querySelectorAll("[data-wa]").forEach(b=>b.onclick=()=>{location.href=`whatsapp://send?phone=${b.dataset.wa}&text=${encodeURIComponent(text)}`});
 $("doneSend").onclick=closeModal}
 
+/* ---------- Support requests (super admin and client administrators) ---------- */
+const ticketFilter={status:"",org:""};
+const tone=s=>s==="resolved"?"active":s==="open"?"suspended":"pending";
+async function renderSupport(el){
+const boss=window.SUNRISE_ROLE==="super_admin";
+el.innerHTML=`<div class="page-head"><div><h2>Support &amp; Assistance</h2><p>${boss?"Requests and complaints from client administrators":"Ask for help or report a problem"}</p></div>${boss?"":'<button class="btn solid" id="newTicket">＋ New request</button>'}</div><div id="tickets"><div class="panel">Loading…</div></div>`;
+if(!boss)$("newTicket").onclick=openTicket;
+const box=$("tickets");let all;
+try{all=await rpc("ticket_list")}catch(x){box.innerHTML=`<div class="panel">${esc(x.message)}</div>`;return}
+if(!box.isConnected)return;
+function draw(){
+const list=all.filter(t=>(!ticketFilter.status||t.status===ticketFilter.status)&&(!ticketFilter.org||t.org===ticketFilter.org));
+const count=s=>all.filter(t=>t.status===s).length;
+const select=(k,label,values)=>`<label>${label}<select data-key="${k}"><option value="">All</option>${values.map(v=>`<option${v===ticketFilter[k]?" selected":""}>${esc(v)}</option>`).join("")}</select></label>`;
+box.innerHTML=`<div class="stats">${[["Unresolved",count("open")+count("in progress")],["Open",count("open")],["In progress",count("in progress")],["Resolved",count("resolved")]].map(([l,n])=>`<div class="stat"><small>${l}</small><strong>${n}</strong></div>`).join("")}</div>
+<div class="panel org-panel"><div class="form-grid">${select("status","Status",["open","in progress","resolved"])}${boss?select("org","Organization",[...new Set(all.map(t=>t.org))].sort()):""}</div></div>
+<div class="panel org-panel"><h3>${boss?"Support history":"My organization's requests"}</h3>${list.length?list.map(t=>`<div class="p-row"><span><b>${esc(t.subject)}</b><small>${esc(t.category)} · ${boss?esc(t.org)+" · ":""}${esc(t.email)} · ${when(t.updated_at)}</small></span><span class="acts"><span class="badge s-${tone(t.status)}">${t.status}</span><button class="btn outline" data-open="${esc(t.id)}">Open</button></span></div>`).join(""):'<p class="p-none">No requests.</p>'}</div>`}
+box.onchange=e=>{const k=e.target.dataset.key;if(k){ticketFilter[k]=e.target.value;draw()}};
+box.onclick=e=>{const b=e.target.closest("[data-open]");if(b)viewTicket(all.find(t=>t.id===b.dataset.open),boss)};
+draw()}
+function openTicket(){
+showModal("New request",`<label>Type<select name="category"><option>Support request</option><option>Complaint</option><option>Problem</option></select></label><label>Subject<input name="subject" required maxlength="120"></label><label>Message<textarea name="body" rows="5" required maxlength="4000"></textarea></label><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Send</button></div>`);
+$("cancelForm").onclick=closeModal;
+$("recordForm").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),b=e.target.querySelector(".solid");b.disabled=true;try{await rpc("ticket_create",{p_category:f.category,p_subject:f.subject,p_body:f.body});closeModal();render();toast("Request sent")}catch(x){toast(x.message);b.disabled=false}}}
+function viewTicket(t,boss){
+showModal(t.subject,`<p class="p-none">${esc(t.category)} · ${esc(t.org)} · <span class="badge s-${tone(t.status)}">${t.status}</span></p>${t.messages.map(m=>`<div class="msg${m.from_super?" mine":""}"><small>${m.from_super?"Super Admin":esc(m.sender)} · ${when(m.at)}</small><p>${esc(m.body)}</p></div>`).join("")}<label>Reply<textarea name="body" rows="3" required maxlength="4000"></textarea></label><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Close</button>${boss?`<button type="button" class="btn outline" id="setStatus">${t.status==="resolved"?"Reopen":"Mark resolved"}</button>`:""}<button class="btn solid">Send reply</button></div>`);
+$("cancelForm").onclick=closeModal;
+if(boss)$("setStatus").onclick=async()=>{try{await rpc("ticket_status",{p_id:t.id,p_status:t.status==="resolved"?"open":"resolved"});closeModal();render()}catch(x){toast(x.message)}};
+$("recordForm").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector(".solid");b.disabled=true;try{await rpc("ticket_reply",{p_id:t.id,p_body:e.target.elements.body.value});closeModal();render();toast("Reply sent")}catch(x){toast(x.message);b.disabled=false}}}
+
 /* ---------- Super admin: chairman accounts ---------- */
 let clientQuery="";
 const when=d=>d?new Date(d).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"Never";
@@ -367,6 +397,7 @@ else if(active==="usage")renderUsage(el);
 else if(active==="security")renderSecurity(el);
 else if(active==="logs")renderLogs(el);
 else if(active==="notices")renderNotices(el);
+else if(active==="support")renderSupport(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
 else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
