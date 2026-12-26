@@ -70,3 +70,4 @@ textarea{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius
 label.check{display:flex;align-items:center;gap:8px;margin:8px 0}label.check input{width:18px;height:18px;margin:0}
 #noticeArea{position:relative;z-index:1;padding:12px 18px 0}.notice{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;background:#fff7e0;border:1px solid #f3c969;border-radius:14px;padding:12px 16px;margin-bottom:8px;color:#1f2937}.notice b,.notice small{display:block}.notice p{margin:4px 0 0;white-space:pre-wrap}
 .msg{background:#f1f5f9;color:#1f2937;border-radius:12px;padding:8px 12px;margin:8px 0}.msg.mine{background:#ede9fe}.msg p{margin:4px 0 0;white-space:pre-wrap}
+.logo-preview{width:96px;height:96px;object-fit:contain;display:block;margin:8px 0}#config>.p-grid,#config form>.btn{margin-top:15px}

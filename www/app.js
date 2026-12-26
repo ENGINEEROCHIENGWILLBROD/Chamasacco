@@ -41,10 +41,13 @@ function showModal(title,html,wide){$("modalTitle").textContent=title;$("recordF
 /* ---------- Roles and first sign-in ---------- */
 const SUPERAPP=new URLSearchParams(location.search).get("app")==="superadmin";
 if(SUPERAPP){document.title="Chamas & Saccos Super Admin";$("authView").classList.add("superapp");const i=$("authView").querySelector(".brand-logo");i.src="assets/superadmin-logo.png";i.alt="Chamas & Saccos Super Admin"}
+let config={};
+async function loadConfig(){if(!sb)return;const{data,error}=await sb.rpc("platform_config");if(!error&&data)config=data;
+if(typeof SUPERAPP!=="undefined"&&SUPERAPP&&config.logo)$("authView").querySelector(".brand-logo").src=config.logo}
 function setBrand(boss){
-const logo="assets/"+(boss?"superadmin-logo.png":"sunrise360-logo.png");
+const logo=boss?(config.logo||"assets/superadmin-logo.png"):"assets/sunrise360-logo.png";
 document.querySelectorAll(".side-brand img,.lh-brand img").forEach(i=>{i.src=logo;i.alt=boss?"Chamas & Saccos Super Admin":"Sunrise 360 Development Group"});
-document.querySelector(".side-brand b").textContent=boss?"Chamas & Saccos":"Sunrise 360";
+document.querySelector(".side-brand b").textContent=boss?(config.name||"Chamas & Saccos"):"Sunrise 360";
 document.querySelector(".side-brand small").textContent=boss?"Super Admin":"Group Management";
 $("appView").classList.toggle("superadmin",boss);
 for(const p of ["members","contributions","loans","transactions","reports"])document.querySelector(`[data-page="${p}"]`).classList.toggle("hidden",boss);
@@ -84,6 +87,8 @@ else localStorage.setItem(key,me.role);
 if(SUPERAPP&&me.role!=="super_admin"){toast("This app is for the super admin only.");await sb.auth.signOut();showLogin();return}
 if(me.role==="chairman"&&me.org_status!==undefined&&me.org_status!=="active"){toast(me.org_status?"Your organization is "+me.org_status+". Contact the super admin.":"No organization is assigned to you. Contact the super admin.");await sb.auth.signOut();showLogin();return}
 if(me.role==="chairman"){const{data:locked}=await sb.rpc("is_locked");if(locked===true){toast("The platform is temporarily locked. Please try again later.");await sb.auth.signOut();showLogin();return}}
+await loadConfig();
+if(me.role==="chairman"&&config.maintenance){toast(config.maintenance_message||"The system is under maintenance. Please try again later.");await sb.auth.signOut();showLogin();return}
 if(me.suspended){toast("Your account is suspended. Contact the super admin.");await sb.auth.signOut();showLogin();return}
 if(me.temp_expired){toast("Your temporary password has expired. Ask the super admin for a new one.");await sb.auth.signOut();showLogin();return}
 if(me.must_change_password){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("newPassForm").classList.remove("hidden");return}
@@ -97,6 +102,7 @@ return data}
 $("cancelPass").onclick=async()=>{await sb.auth.signOut();showLogin()};
 $("newPassForm").onsubmit=async e=>{e.preventDefault();const p=$("newPass").value,b=e.target.querySelector("button");
 if(p!==$("confirmPass").value)return toast("The two passwords do not match.");
+const weak=passwordProblem(p);if(weak)return toast(weak);
 b.disabled=true;try{const email=user.email;await adminCall({action:"set_password",password:p});const{error}=await sb.auth.signInWithPassword({email,password:p});if(error)throw error;$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("loginForm").classList.remove("hidden");toast("Password saved");await enter()}catch(x){toast(x.message)}b.disabled=false};
 
 /* ---------- Super admin: Chamas & Saccos ---------- */
@@ -129,7 +135,7 @@ const rows=[["Type",kindName(o.kind)],["Status",o.status],["Registered",day(o.cr
 showModal(o.name,`${rows.map(([k,v])=>`<p class="d-row"><span>${k}</span><b>${esc(v)}</b></p>`).join("")}<p class="d-row"><span>Administrator</span><b>${o.admins.map(a=>esc(a.name?a.name+" · "+a.email:a.email)).join("<br>")||"Not assigned"}</b></p><div class="modal-actions"><button type="button" class="btn outline" id="addAdmin">Create administrator</button><button type="button" class="btn solid" id="editOrg">Edit details</button></div>`);
 $("addAdmin").onclick=()=>openChair(o.id);$("editOrg").onclick=()=>openOrg(o)}
 function openOrg(o,kind){
-const v=o||{name:"",kind,plan:"Free",phone:"",email:"",location:""};
+const v=o||{name:"",kind,plan:config.default_plan||"Free",phone:"",email:"",location:""};
 const opt=(list,cur)=>list.map(([k,l])=>`<option value="${esc(k)}"${k===cur?" selected":""}>${esc(l)}</option>`).join("");
 showModal(o?"Edit organization":"Register "+kindName(kind),`<div class="form-grid"><label>Name<input name="name" required value="${esc(v.name)}"></label><label>Type<select name="kind">${opt([["chama","Chama"],["sacco","Sacco"]],v.kind)}</select></label><label>Service plan<select name="plan">${opt([...new Set(["Free","Basic","Premium","Enterprise",v.plan])].map(p=>[p,p]),v.plan)}</select></label><label>Phone<input name="phone" type="tel" value="${esc(v.phone)}"></label><label>Email<input name="email" type="email" value="${esc(v.email)}"></label><label>Location<input name="location" value="${esc(v.location)}"></label></div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">${o?"Save changes":"Register"}</button></div>`);
 $("cancelForm").onclick=closeModal;
@@ -213,7 +219,7 @@ el.innerHTML=`<div class="page-head"><div><h2>Security &amp; Access</h2><p>Your 
 <div class="panel"><h3>Two-factor authentication</h3><div id="mfaBox">Loading…</div></div></div><div id="secData"><div class="panel org-panel">Loading…</div></div>`;
 sb.rpc("my_access").then(({data})=>{const f=$("profileEdit");if(f&&data?.[0]){f.elements.name.value=data[0].full_name||"";f.elements.phone.value=data[0].phone||""}});
 $("profileEdit").onsubmit=async e=>{e.preventDefault();const f=e.target.elements;try{await rpc("complete_profile",{p_name:f.name.value,p_phone:f.phone.value});toast("Profile saved")}catch(x){toast(x.message)}};
-$("passEdit").onsubmit=async e=>{e.preventDefault();const form=e.target,f=form.elements;if(f.pass.value!==f.again.value)return toast("The two passwords do not match.");
+$("passEdit").onsubmit=async e=>{e.preventDefault();const form=e.target,f=form.elements;if(f.pass.value!==f.again.value)return toast("The two passwords do not match.");const weak=passwordProblem(f.pass.value);if(weak)return toast(weak);
 try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");const check=createClient(supabaseConfig.url,supabaseConfig.anonKey,{auth:{persistSession:false,autoRefreshToken:false,storageKey:"password-check"}});
 const old=await check.auth.signInWithPassword({email:user.email,password:f.old.value});if(old.error)throw new Error("Current password is wrong");await check.auth.signOut({scope:"local"});
 const{error}=await sb.auth.updateUser({password:f.pass.value});if(error)throw error;form.reset();toast("Password changed")}catch(x){toast(x.message)}};
@@ -333,6 +339,34 @@ $("cancelForm").onclick=closeModal;
 if(boss)$("setStatus").onclick=async()=>{try{await rpc("ticket_status",{p_id:t.id,p_status:t.status==="resolved"?"open":"resolved"});closeModal();render()}catch(x){toast(x.message)}};
 $("recordForm").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector(".solid");b.disabled=true;try{await rpc("ticket_reply",{p_id:t.id,p_body:e.target.elements.body.value});closeModal();render();toast("Reply sent")}catch(x){toast(x.message);b.disabled=false}}}
 
+/* ---------- Super admin: system configuration ---------- */
+function passwordProblem(p){const min=Math.max(8,config.min_length||8);if(p.length<min)return`Use at least ${min} characters.`;if(config.need_upper&&!/[A-Z]/.test(p))return"Include a capital letter.";if(config.need_number&&!/\d/.test(p))return"Include a number.";return""}
+const shrinkImage=file=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,256/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);ok(c.toDataURL("image/png"))};i.onerror=()=>no(new Error("That file is not a picture"));i.src=URL.createObjectURL(file)});
+async function renderConfig(el){
+el.innerHTML=`<div class="page-head"><div><h2>System Configuration</h2><p>Settings for the whole platform</p></div></div><div id="config"><div class="panel">Loading…</div></div>`;
+const box=$("config");let saved;
+try{saved=await rpc("platform_config")}catch(x){box.innerHTML=`<div class="panel">${esc(x.message)}</div>`;return}
+config=saved||{};let logo=config.logo||"";
+const t0=Date.now();
+const[db,storage,auth]=await Promise.all([sb.rpc("is_locked").then(r=>!r.error,()=>false),sb.storage.listBuckets().then(r=>!r.error,()=>false),fetch(supabaseConfig.url+"/auth/v1/settings",{headers:{apikey:supabaseConfig.anonKey}}).then(r=>r.json()).catch(()=>null)]);
+if(!box.isConnected)return;
+const text=(n,l,v,extra="")=>`<label>${l}<input name="${n}" value="${esc(v??"")}" ${extra}></label>`;
+const check=(n,l,v)=>`<label class="check"><input type="checkbox" name="${n}"${v?" checked":""}> ${l}</label>`;
+const row=(l,ok,note)=>`<div class="p-row"><span><i class="dot ${ok?"ok":"bad"}"></i>${l}</span><small>${note}</small></div>`;
+box.innerHTML=`<form id="configForm"><div class="p-grid three">
+<div class="panel"><h3>Name &amp; logo</h3>${text("name","Platform name",config.name||"Chamas & Saccos")}<label>Platform logo<input type="file" name="logo" accept="image/*"></label><img class="logo-preview" id="logoPreview" alt="Platform logo" src="${esc(logo||"assets/superadmin-logo.png")}">${text("support_email","Support email",config.support_email,'type="email"')}${text("support_phone","Support phone",config.support_phone,'type="tel"')}</div>
+<div class="panel"><h3>Password policy</h3>${text("min_length","Minimum length",config.min_length||8,'type="number" min="8" max="64"')}${check("need_upper","Require a capital letter",config.need_upper)}${check("need_number","Require a number",config.need_number)}<h3>Default account settings</h3>${text("temp_days","Temporary password lasts (days)",config.temp_days||7,'type="number" min="1" max="30"')}<label>Default role<select name="default_role">${opts(["Chairman","Secretary","Treasurer"],config.default_role||"Chairman")}</select></label><label>Default plan<select name="default_plan">${opts(["Free","Basic","Premium","Enterprise"],config.default_plan||"Free")}</select></label></div>
+<div class="panel"><h3>Maintenance mode</h3>${check("maintenance","Turn on maintenance mode",config.maintenance)}<p class="p-none">Clients are signed out and blocked. You keep access.</p><label>Message to clients<textarea name="maintenance_message" rows="3">${esc(config.maintenance_message||"")}</textarea></label></div></div>
+<button class="btn solid">Save settings</button></form>
+<div class="p-grid three"><div class="panel"><h3>Configuration status</h3>${row("Database",db,db?"Connected · "+(Date.now()-t0)+" ms":"Not responding")}${row("Supabase storage",storage,storage?"Connected":"Not responding")}</div>
+<div class="panel"><h3>Authentication &amp; email</h3>${auth?row("Public sign-up",auth.disable_signup,auth.disable_signup?"Off (recommended)":"On: turn it off")+row("Email sign-in",auth.external?.email,auth.external?.email?"Enabled":"Disabled"):row("Sign-in service",false,"Not responding")}<p class="p-none">Email sending (SMTP) is set in Supabase under Authentication &gt; Emails. Keys are never stored in the app.</p></div>
+<div class="panel"><h3>Backup</h3><p class="p-none">Download a copy of all platform records and keep it somewhere safe. It contains personal and money data.</p><button class="btn outline" id="backupBtn">Download backup</button></div></div>`;
+const form=$("configForm"),f=form.elements;
+f.logo.onchange=async()=>{if(!f.logo.files[0])return;try{logo=await shrinkImage(f.logo.files[0]);$("logoPreview").src=logo}catch(x){toast(x.message)}};
+form.onsubmit=async e=>{e.preventDefault();const next={name:f.name.value.trim(),logo,support_email:f.support_email.value,support_phone:f.support_phone.value,min_length:Number(f.min_length.value),need_upper:f.need_upper.checked,need_number:f.need_number.checked,temp_days:Number(f.temp_days.value),default_role:f.default_role.value,default_plan:f.default_plan.value,maintenance_message:f.maintenance_message.value};
+try{await rpc("config_save",{p_config:next,p_maintenance:f.maintenance.checked});config={...next,maintenance:f.maintenance.checked};setBrand(true);toast("Settings saved")}catch(x){toast(x.message)}};
+$("backupBtn").onclick=async e=>{e.target.disabled=true;try{const data=await rpc("platform_backup"),link=document.createElement("a");link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));link.download="platform-backup-"+new Date().toLocaleDateString("en-CA")+".json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);toast("Backup downloaded")}catch(x){toast(x.message)}e.target.disabled=false}}
+
 /* ---------- Super admin: chairman accounts ---------- */
 let clientQuery="";
 const when=d=>d?new Date(d).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"Never";
@@ -363,7 +397,7 @@ const box=$("logins");try{const l=await rpc("client_logins",{p_email:c.email});b
 async function openChair(orgId){
 let orgs;try{orgs=await rpc("org_list")}catch(x){return toast(x.message)}
 if(!orgs.length)return toast("Register a Chama or Sacco first.");
-showModal("Register client administrator",`<div class="form-grid"><label>Organization<select name="org" required>${orgs.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}${o.status==="active"?"":" ("+o.status+")"}</option>`).join("")}</select></label><label>Account role<select name="role"><option>Chairman</option><option>Secretary</option><option>Treasurer</option></select></label><label>Full name<input name="name" required></label><label>Email address<input name="email" type="email" required></label><label>Phone number<input name="phone" type="tel" required></label></div><p class="p-none">The organization must be Active before the client can sign in.</p><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Generate temporary password</button></div>`);
+showModal("Register client administrator",`<div class="form-grid"><label>Organization<select name="org" required>${orgs.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}${o.status==="active"?"":" ("+o.status+")"}</option>`).join("")}</select></label><label>Account role<select name="role">${opts(["Chairman","Secretary","Treasurer"],config.default_role||"Chairman")}</select></label><label>Full name<input name="name" required></label><label>Email address<input name="email" type="email" required></label><label>Phone number<input name="phone" type="tel" required></label></div><p class="p-none">The organization must be Active before the client can sign in.</p><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Generate temporary password</button></div>`);
 $("cancelForm").onclick=closeModal;
 const f=$("recordForm");if(typeof orgId==="string")f.elements.org.value=orgId;
 f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f)),b=f.querySelector(".solid");b.disabled=true;
@@ -371,7 +405,7 @@ try{const r=await adminCall({action:"create",name:d.name,email:d.email});
 try{await rpc("client_setup",{p_email:r.email,p_org:d.org,p_role:d.role,p_phone:d.phone})}catch(x){toast("Account made but details not saved: "+x.message)}
 render();showTemp({...r,name:d.name,phone:d.phone,org:orgs.find(o=>o.id===d.org)?.name})}catch(x){toast(x.message);b.disabled=false}}}
 function showTemp({email,password,name,phone,org}){
-const msg=`Hello ${name||""},\n\nYour ${org||"Chama/Sacco"} account is ready.\nEmail: ${email}\nTemporary password: ${password}\n\nOpen the Chamas & Saccos app, sign in, then create your own password. The temporary password expires in 7 days.`;
+const msg=`Hello ${name||""},\n\nYour ${org||"Chama/Sacco"} account is ready.\nEmail: ${email}\nTemporary password: ${password}\n\nOpen the Chamas & Saccos app, sign in, then create your own password. The temporary password expires in ${config.temp_days||7} days.`;
 let digits=String(phone||"").replace(/\D/g,"");if(digits.startsWith("0"))digits="254"+digits.slice(1);
 showModal("Login credentials",`<p>The password is shown only now.</p><p>Email: <b>${esc(email)}</b></p><p>Temporary password: <b class="temp-pass">${esc(password)}</b></p><div class="modal-actions"><button type="button" class="btn outline" id="mailTemp">Send by email</button>${digits?'<button type="button" class="btn outline" id="waTemp">Send by WhatsApp</button>':""}<button type="button" class="btn outline" id="copyTemp">Copy</button><button type="button" class="btn solid" id="doneTemp">Done</button></div>`);
 $("mailTemp").onclick=()=>{location.href=`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Your account login")}&body=${encodeURIComponent(msg)}`};
@@ -398,6 +432,7 @@ else if(active==="security")renderSecurity(el);
 else if(active==="logs")renderLogs(el);
 else if(active==="notices")renderNotices(el);
 else if(active==="support")renderSupport(el);
+else if(active==="settings"&&boss)renderConfig(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
 else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
