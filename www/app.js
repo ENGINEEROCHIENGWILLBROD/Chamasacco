@@ -1,7 +1,7 @@
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",usage:"Usage & Monitoring",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -20,7 +20,14 @@ const memberTotal=m=>Math.max(0,monthsSum(m)-m.depositDed-m.interestDed);
 const members=()=>records.members.map(norm);
 const totalContrib=()=>members().reduce((n,m)=>n+memberTotal(m),0)+sum(records.contributions);
 
-async function initSupabase(){const{url,anonKey}=supabaseConfig;if(!url||url.startsWith("PASTE_")||anonKey.startsWith("PASTE_"))return;try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");sb=createClient(url,anonKey);sb.auth.onAuthStateChange((_event,session)=>setTimeout(()=>{if(demo)return;const u=session?.user||null;if(u){if(user?.id!==u.id){user=u;enter()}}else showLogin()},0))}catch(e){console.error(e);toast("Could not reach Supabase. Check internet, or use the demo preview.")}}initSupabase();
+/* Counts this app's requests to Supabase for the usage screen */
+const usageKey="sunrise360_usage";
+function addUsage(req,fail){try{const u=JSON.parse(localStorage.getItem(usageKey)||"[0,0]");localStorage.setItem(usageKey,JSON.stringify([u[0]+req,u[1]+fail]))}catch{}}
+async function trackedFetch(input,init){
+if(String(input?.url||input).includes("/rpc/log_usage"))return fetch(input,init);
+try{const r=await fetch(input,init);addUsage(1,r.ok?0:1);return r}catch(e){addUsage(1,1);throw e}}
+async function flushUsage(){if(!sb||!user||demo)return;try{const[r,f]=JSON.parse(localStorage.getItem(usageKey)||"[0,0]");if(!r)return;const{error}=await sb.rpc("log_usage",{p_requests:r,p_failed:f});if(!error)addUsage(-r,-f)}catch{}}
+async function initSupabase(){const{url,anonKey}=supabaseConfig;if(!url||url.startsWith("PASTE_")||anonKey.startsWith("PASTE_"))return;try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");sb=createClient(url,anonKey,{global:{fetch:trackedFetch}});setInterval(flushUsage,60000);sb.auth.onAuthStateChange((_event,session)=>setTimeout(()=>{if(demo)return;const u=session?.user||null;if(u){if(user?.id!==u.id){user=u;enter()}}else showLogin()},0))}catch(e){console.error(e);toast("Could not reach Supabase. Check internet, or use the demo preview.")}}initSupabase();
 
 $("loginForm").onsubmit=async e=>{e.preventDefault();if(!sb)return toast("Supabase is not connected. Add Supabase settings, or use the demo preview.");demo=false;try{const{error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)throw error;sb.rpc("record_login",{p_device:/Electron/.test(navigator.userAgent)?"Windows app":/Android/.test(navigator.userAgent)?"Android":"Web browser"}).then(()=>{},()=>{})}catch(x){toast(x.message)}};
 $("demoBtn").onclick=()=>{localStorage.setItem("sunrise360_wasDemo","1");demo=true;user={email:"Demo administrator"};showApp()};
@@ -60,7 +67,7 @@ const max=Math.max(1,...d.monthly.map(m=>m.n));
 box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
 <div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Chama &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
 <div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
-function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin")}
+function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin")}
 function setOrg(me){const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
 function showLogin(){document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
@@ -159,6 +166,35 @@ function openRenew(o,plans){const p=plans.find(x=>x.name===o.plan);
 if(!p||!p.days)return toast("This plan does not expire. Use Manage to assign another plan.");
 subForm("Renew · "+o.name,`<label>Amount received (KES, 0 = free renewal)<input name="amount" type="number" min="0" step="any" required value="${esc(p.price)}"></label><label>Payment method<select name="method">${opts(["M-Pesa","Bank","Cash","Other"])}</select></label><label>Reference / transaction code<input name="reference"></label>`,"Renew for "+p.days+" days",f=>rpc("sub_renew",{p_org:o.id,p_amount:Number(f.amount),p_method:f.method,p_reference:f.reference}))}
 
+/* ---------- Super admin: usage & monitoring ---------- */
+const size=n=>n==null?"—":n<1048576?(n/1024).toFixed(0)+" KB":n<1073741824?(n/1048576).toFixed(1)+" MB":(n/1073741824).toFixed(2)+" GB";
+const num=n=>Number(n||0).toLocaleString("en-KE");
+const DB_LIMIT=500*1048576,FILE_LIMIT=1073741824;  // Supabase Free plan
+async function renderUsage(el){
+el.innerHTML=`<div class="page-head"><div><h2>Usage &amp; Monitoring</h2><p>Your Supabase database and services</p></div><button class="btn outline" id="refreshUsage">↻ Refresh</button></div><div id="usage"><div class="panel">Loading…</div></div>`;
+$("refreshUsage").onclick=()=>render();
+const box=$("usage");await flushUsage();const t0=Date.now();
+const[res,storage]=await Promise.all([sb.rpc("platform_usage"),sb.storage.listBuckets().then(r=>!r.error,()=>false)]);
+if(!box.isConnected)return;
+const d=res.data,ms=Date.now()-t0;
+const health=(label,ok,note)=>`<div class="p-row"><span><i class="dot ${ok?"ok":"bad"}"></i>${label}</span><small>${note}</small></div>`;
+const status=extra=>`<div class="panel"><h3>Connections</h3>${health("Database",!!d,d?"Connected · "+ms+" ms":"Not responding")}${health("Storage provider",storage,storage?"Connected":"Not responding")}${extra||""}</div>`;
+if(!d){box.innerHTML=`<div class="panel">${res.error?.code==="PGRST202"?"This needs the next SQL batch in Supabase.":esc(res.error?.message||"Could not load usage.")}</div>${status()}`;return}
+const now=d.months[d.months.length-1],meter=(label,used,limit)=>{const pc=used==null?0:Math.min(100,used/limit*100);return`<div class="stat"><small>${label}</small><strong>${size(used)}</strong><div class="meter"><i style="width:${pc}%;background:${pc>=90?"#ef4444":pc>=70?"#f97316":"#10b981"}"></i></div><small>${pc.toFixed(1)}% of ${size(limit)}</small></div>`};
+const card=(label,value,note)=>`<div class="stat"><small>${label}</small><strong>${value}</strong><small>${note}</small></div>`;
+const warn=[];
+for(const[label,used,limit]of[["Database",d.db_bytes,DB_LIMIT],["File storage",d.file_bytes,FILE_LIMIT]])if(used>=limit*.7)warn.push(`${label} is at ${Math.round(used/limit*100)}% of the Free plan limit.`);
+if(now.requests>50&&now.failed/now.requests>.1)warn.push(`${Math.round(now.failed/now.requests*100)}% of app requests failed this month.`);
+if(ms>3000)warn.push("The database is responding slowly.");
+const up=Math.floor((Date.now()-new Date(d.started))/36e5);
+const table=(title,head,rows)=>`<div class="panel org-panel"><h3>${title}</h3>${rows.length?`<div class="table-wrap"><table class="org-table"><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:'<p class="p-none">Nothing yet.</p>'}</div>`;
+box.innerHTML=`<div class="panel"><h3>Usage warnings</h3>${warn.length?warn.map(w=>`<div class="p-row"><span><i class="dot bad"></i>${w}</span></div>`).join(""):'<div class="p-row"><span><i class="dot ok"></i>No warnings</span></div>'}</div>
+<div class="stats">${meter("Database size",d.db_bytes,DB_LIMIT)}${meter("File storage",d.file_bytes,FILE_LIMIT)}${card("Database reads",num(d.reads),"Rows, since counters reset")}${card("Database writes",num(d.writes),"Rows, since counters reset")}${card("API requests",num(now.requests),"This month, from your apps")}${card("Failed requests",num(now.failed),"This month, from your apps")}${card("Sign-ins today",num(d.today_logins),num(now.logins)+" this month")}${card("Database uptime",up>=48?Math.floor(up/24)+" days":up+" hours","Since last restart")}</div>
+${status(health("Internet",navigator.onLine,navigator.onLine?"Connected":"Offline"))}
+${table("Monthly usage",["Month","API requests","Failed","Sign-ins"],d.months.map(m=>[esc(m.month),num(m.requests),num(m.failed),num(m.logins)]))}
+${table("Usage by organization",["Organization","Records","Data size","Requests this month"],d.orgs.map(o=>[esc(o.name),num(o.records),size(o.bytes),num(o.requests)]))}
+${table("Database tables",["Table","Records (approx.)","Size"],d.tables.map(t=>[esc(t.name),num(t.records),size(t.bytes)]))}`}
+
 /* ---------- Super admin: chairman accounts ---------- */
 let clientQuery="";
 const when=d=>d?new Date(d).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"Never";
@@ -219,6 +255,7 @@ else if(active==="members")renderMembers(el);
 else if(active==="chairmen")renderChairmen(el);
 else if(active==="orgs")renderOrgs(el);
 else if(active==="subs")renderSubs(el);
+else if(active==="usage")renderUsage(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
 else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
