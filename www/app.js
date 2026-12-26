@@ -1,7 +1,7 @@
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",usage:"Usage & Monitoring",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",security:"Security & Access",usage:"Usage & Monitoring",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -29,7 +29,7 @@ try{const r=await fetch(input,init);addUsage(1,r.ok?0:1);return r}catch(e){addUs
 async function flushUsage(){if(!sb||!user||demo)return;try{const[r,f]=JSON.parse(localStorage.getItem(usageKey)||"[0,0]");if(!r)return;const{error}=await sb.rpc("log_usage",{p_requests:r,p_failed:f});if(!error)addUsage(-r,-f)}catch{}}
 async function initSupabase(){const{url,anonKey}=supabaseConfig;if(!url||url.startsWith("PASTE_")||anonKey.startsWith("PASTE_"))return;try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");sb=createClient(url,anonKey,{global:{fetch:trackedFetch}});setInterval(flushUsage,60000);sb.auth.onAuthStateChange((_event,session)=>setTimeout(()=>{if(demo)return;const u=session?.user||null;if(u){if(user?.id!==u.id){user=u;enter()}}else showLogin()},0))}catch(e){console.error(e);toast("Could not reach Supabase. Check internet, or use the demo preview.")}}initSupabase();
 
-$("loginForm").onsubmit=async e=>{e.preventDefault();if(!sb)return toast("Supabase is not connected. Add Supabase settings, or use the demo preview.");demo=false;try{const{error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)throw error;sb.rpc("record_login",{p_device:/Electron/.test(navigator.userAgent)?"Windows app":/Android/.test(navigator.userAgent)?"Android":"Web browser"}).then(()=>{},()=>{})}catch(x){toast(x.message)}};
+$("loginForm").onsubmit=async e=>{e.preventDefault();if(!sb)return toast("Supabase is not connected. Add Supabase settings, or use the demo preview.");demo=false;try{const{error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){if(/invalid login/i.test(error.message))sb.rpc("log_failed_login",{p_email:$("email").value}).then(()=>{},()=>{});throw error}sb.rpc("record_login",{p_device:/Electron/.test(navigator.userAgent)?"Windows app":/Android/.test(navigator.userAgent)?"Android":"Web browser"}).then(()=>{},()=>{})}catch(x){toast(x.message)}};
 $("demoBtn").onclick=()=>{localStorage.setItem("sunrise360_wasDemo","1");demo=true;user={email:"Demo administrator"};showApp()};
 $("logoutBtn").onclick=async()=>{localStorage.removeItem("sunrise360_wasDemo");if(sb&&!demo)await sb.auth.signOut();demo=false;showLogin()};
 $("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
@@ -67,10 +67,13 @@ const max=Math.max(1,...d.monthly.map(m=>m.n));
 box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
 <div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Chama &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
 <div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
-function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin")}
+function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin")}
 function setOrg(me){const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
-function showLogin(){document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
+function showLogin(){document.getElementById("mfaForm").classList.add("hidden");document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
+const aal=(await sb.auth.mfa?.getAuthenticatorAssuranceLevel())?.data;
+if(aal&&aal.nextLevel==="aal2"&&aal.currentLevel!=="aal2"){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("mfaForm").classList.remove("hidden");return}
+$("mfaForm").classList.add("hidden");$("loginForm").classList.remove("hidden");
 const id=user.id,key="sunrise360_role_"+id;
 const{data,error}=await sb.rpc("my_access");
 if(user?.id!==id)return;
@@ -80,6 +83,7 @@ else if(!me){toast("This account has no access. Contact the super admin.");await
 else localStorage.setItem(key,me.role);
 if(SUPERAPP&&me.role!=="super_admin"){toast("This app is for the super admin only.");await sb.auth.signOut();showLogin();return}
 if(me.role==="chairman"&&me.org_status!==undefined&&me.org_status!=="active"){toast(me.org_status?"Your organization is "+me.org_status+". Contact the super admin.":"No organization is assigned to you. Contact the super admin.");await sb.auth.signOut();showLogin();return}
+if(me.role==="chairman"){const{data:locked}=await sb.rpc("is_locked");if(locked===true){toast("The platform is temporarily locked. Please try again later.");await sb.auth.signOut();showLogin();return}}
 if(me.suspended){toast("Your account is suspended. Contact the super admin.");await sb.auth.signOut();showLogin();return}
 if(me.temp_expired){toast("Your temporary password has expired. Ask the super admin for a new one.");await sb.auth.signOut();showLogin();return}
 if(me.must_change_password){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("newPassForm").classList.remove("hidden");return}
@@ -195,6 +199,52 @@ ${table("Monthly usage",["Month","API requests","Failed","Sign-ins"],d.months.ma
 ${table("Usage by organization",["Organization","Records","Data size","Requests this month"],d.orgs.map(o=>[esc(o.name),num(o.records),size(o.bytes),num(o.requests)]))}
 ${table("Database tables",["Table","Records (approx.)","Size"],d.tables.map(t=>[esc(t.name),num(t.records),size(t.bytes)]))}`}
 
+/* ---------- Two-factor sign-in ---------- */
+async function totpFactor(){const{data,error}=await sb.auth.mfa.listFactors();if(error)throw error;return data.totp.find(f=>f.status==="verified")}
+$("cancelMfa").onclick=async()=>{await sb.auth.signOut();showLogin()};
+$("mfaForm").onsubmit=async e=>{e.preventDefault();try{const f=await totpFactor();const{error}=await sb.auth.mfa.challengeAndVerify({factorId:f.id,code:$("mfaCode").value.trim()});if(error)throw error;$("mfaCode").value="";await enter()}catch(x){toast(x.message)}};
+
+/* ---------- Super admin: security & access ---------- */
+const device=a=>{a=a||"";const os=/Android/.test(a)?"Android":/iPhone|iPad/.test(a)?"iOS":/Windows/.test(a)?"Windows":/Mac/.test(a)?"Mac":/Linux/.test(a)?"Linux":"Unknown device";return os+" · "+(/Electron/.test(a)?"Desktop app":/; wv\)/.test(a)?"Android app":/Edg/.test(a)?"Edge":/Chrome/.test(a)?"Chrome":/Firefox/.test(a)?"Firefox":/Safari/.test(a)?"Safari":"App")};
+async function renderSecurity(el){
+el.innerHTML=`<div class="page-head"><div><h2>Security &amp; Access</h2><p>Your account and platform protection</p></div></div>
+<div class="p-grid three"><div class="panel"><h3>Super Admin profile</h3><p class="p-none">${esc(user.email)}</p><form id="profileEdit"><label>Full name<input name="name" required></label><label>Phone<input name="phone" type="tel" required></label><button class="btn solid">Save profile</button></form></div>
+<div class="panel"><h3>Change password</h3><form id="passEdit"><label>Current password<input name="old" type="password" autocomplete="current-password" required></label><label>New password<input name="pass" type="password" minlength="8" autocomplete="new-password" required></label><label>Confirm new password<input name="again" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn solid">Change password</button></form></div>
+<div class="panel"><h3>Two-factor authentication</h3><div id="mfaBox">Loading…</div></div></div><div id="secData"><div class="panel org-panel">Loading…</div></div>`;
+sb.rpc("my_access").then(({data})=>{const f=$("profileEdit");if(f&&data?.[0]){f.elements.name.value=data[0].full_name||"";f.elements.phone.value=data[0].phone||""}});
+$("profileEdit").onsubmit=async e=>{e.preventDefault();const f=e.target.elements;try{await rpc("complete_profile",{p_name:f.name.value,p_phone:f.phone.value});toast("Profile saved")}catch(x){toast(x.message)}};
+$("passEdit").onsubmit=async e=>{e.preventDefault();const form=e.target,f=form.elements;if(f.pass.value!==f.again.value)return toast("The two passwords do not match.");
+try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");const check=createClient(supabaseConfig.url,supabaseConfig.anonKey,{auth:{persistSession:false,autoRefreshToken:false,storageKey:"password-check"}});
+const old=await check.auth.signInWithPassword({email:user.email,password:f.old.value});if(old.error)throw new Error("Current password is wrong");await check.auth.signOut({scope:"local"});
+const{error}=await sb.auth.updateUser({password:f.pass.value});if(error)throw error;form.reset();toast("Password changed")}catch(x){toast(x.message)}};
+drawMfa();drawSecurity()}
+async function drawMfa(){const box=$("mfaBox");if(!box)return;
+try{const f=await totpFactor();
+if(f){box.innerHTML='<p><span class="badge s-active">On</span></p><p class="p-none">A code is required at each sign-in.</p><button class="btn danger" id="mfaOff">Turn off</button>';
+$("mfaOff").onclick=async e=>{const b=e.target;if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap to confirm";return}const{error}=await sb.auth.mfa.unenroll({factorId:f.id});if(error)return toast(error.message);await sb.auth.refreshSession();drawMfa()}}
+else{box.innerHTML='<p><span class="badge s-deactivated">Off</span></p><p class="p-none">Use Google Authenticator or a similar app.</p><button class="btn solid" id="mfaOn">Turn on</button>';
+$("mfaOn").onclick=async()=>{try{const all=await sb.auth.mfa.listFactors();for(const x of all.data?.all||[])if(x.status!=="verified")await sb.auth.mfa.unenroll({factorId:x.id});
+const{data,error}=await sb.auth.mfa.enroll({factorType:"totp",friendlyName:"Super admin"});if(error)throw error;
+box.innerHTML=`<p class="p-none">Scan this in your authenticator app, or type the key.</p><img class="qr" alt="QR code" src="${esc(data.totp.qr_code)}"><p class="temp-pass">${esc(data.totp.secret)}</p><form id="mfaSetup"><label>6-digit code<input name="code" inputmode="numeric" maxlength="6" required></label><button class="btn solid">Confirm</button></form>`;
+$("mfaSetup").onsubmit=async e=>{e.preventDefault();const r=await sb.auth.mfa.challengeAndVerify({factorId:data.id,code:e.target.elements.code.value.trim()});if(r.error)return toast(r.error.message);toast("Two-factor is on");drawMfa()}}catch(x){toast(x.message)}}}}
+catch(x){box.textContent=x.message}}
+async function drawSecurity(){const box=$("secData");if(!box)return;let d,mine;
+try{d=await rpc("security_overview");mine=await rpc("client_logins",{p_email:user.email})}catch(x){box.innerHTML=`<div class="panel org-panel">${esc(x.message)}</div>`;return}
+const table=(title,head,rows,extra)=>`<div class="panel org-panel"><h3>${title}</h3>${extra||""}${rows.length?`<div class="table-wrap"><table class="org-table"><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:'<p class="p-none">Nothing to show.</p>'}</div>`;
+const alerts=[...d.failed.filter(f=>f.n>=5).map(f=>`${f.n} failed sign-ins for ${f.email} in 24 hours`),...Object.entries(d.sessions.reduce((m,s)=>(m[s.email]=(m[s.email]||0)+1,m),{})).filter(([,n])=>n>3).map(([e,n])=>`${e} has ${n} active sessions`)];
+const sections=["members","contributions","loans","transactions"];
+box.innerHTML=`<div class="panel org-panel"><h3>Emergency lockdown</h3><p class="p-none">${d.lockdown?"<b>Lockdown is ON.</b> No client can see or change data.":"Signs out all clients and blocks their data until you lift it."}</p><button class="btn ${d.lockdown?"solid":"danger"}" id="lockBtn">${d.lockdown?"Lift lockdown":"Lock the platform"}</button></div>
+<div class="panel org-panel"><h3>Suspicious activity</h3>${alerts.length?alerts.map(a=>`<div class="p-row"><span><i class="dot bad"></i>${esc(a)}</span></div>`).join(""):'<div class="p-row"><span><i class="dot ok"></i>No alerts</span></div>'}<p class="p-none">To block an account, use Suspend or Revoke in Client accounts.</p><button class="btn outline" id="goClients">Open account access control</button></div>
+${table("Active sessions & devices",["Account","Device","IP address","Last active",""],d.sessions.map(s=>[esc(s.email),esc(device(s.agent)),esc(s.ip||"—"),when(s.seen),s.id===d.current?"This device":`<button class="btn danger" data-end="${esc(s.id)}">End session</button>`]))}
+${table("Failed sign-in attempts (24 hours)",["Account","Attempts","Last"],d.failed.map(f=>[esc(f.email),f.n,when(f.last)]))}
+${table("My login history",["Device","Time"],mine.map(x=>[esc(x.device),when(x.at)]))}
+${table("Role permissions (may edit)",["Role",...sections],["Secretary","Treasurer"].map(r=>[r,...sections.map(s=>`<input type="checkbox" data-role="${r}" data-section="${s}"${d.permissions.find(p=>p.role===r&&p.section===s)?.can_edit!==false?" checked":""}>`)]),'<p class="p-none">The Chairman always has full access.</p>')}
+${table("Security audit log",["Time","By","Action","Target"],d.audit.map(a=>[when(a.at),esc(a.actor),esc(a.action),esc(a.target)]))}`;
+$("goClients").onclick=()=>document.querySelector('[data-page="chairmen"]').click();
+$("lockBtn").onclick=async e=>{const b=e.target;if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap to confirm";return}try{await rpc("set_lockdown",{p_on:!d.lockdown});drawSecurity()}catch(x){toast(x.message)}};
+box.onclick=async e=>{const b=e.target.closest("[data-end]");if(!b)return;try{await rpc("end_session",{p_id:b.dataset.end});toast("Session ended");drawSecurity()}catch(x){toast(x.message)}};
+box.onchange=async e=>{const c=e.target;if(!c.dataset.role)return;try{await rpc("set_permission",{p_role:c.dataset.role,p_section:c.dataset.section,p_edit:c.checked});toast("Saved")}catch(x){toast(x.message);c.checked=!c.checked}}}
+
 /* ---------- Super admin: chairman accounts ---------- */
 let clientQuery="";
 const when=d=>d?new Date(d).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"Never";
@@ -256,6 +306,7 @@ else if(active==="chairmen")renderChairmen(el);
 else if(active==="orgs")renderOrgs(el);
 else if(active==="subs")renderSubs(el);
 else if(active==="usage")renderUsage(el);
+else if(active==="security")renderSecurity(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
 else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;

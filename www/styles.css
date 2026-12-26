@@ -65,3 +65,4 @@ select{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:1
 .modal-actions{flex-wrap:wrap}
 .stat .btn{margin-top:10px}.superadmin .stat small{display:block}
 .meter{height:7px;border-radius:6px;background:#33415555;margin:6px 0;overflow:hidden}.meter i{display:block;height:100%}#usage>.panel+.stats,#usage>.stats+.panel{margin-top:15px}
+.superadmin .panel input:not([type=checkbox]){background:#070d1c;color:#eef2ff}.panel form .btn{margin-top:10px}.org-table input[type=checkbox]{width:20px;height:20px;margin:0}.qr{width:180px;height:180px;background:#fff;padding:8px;border-radius:10px}#secData>.panel{margin-top:15px}
