@@ -4,7 +4,9 @@ const { pathToFileURL } = require('url');
 
 // The build replaces this with your GitHub Pages address, so the app always opens the latest published version.
 const REMOTE = '__APP_URL__';
-const LOCAL = 'app://sunrise/index.html';
+// The super admin installer is the same code under its own name.
+const QUERY = /super admin/i.test(app.getName()) ? '?app=superadmin' : '';
+const LOCAL = 'app://sunrise/index.html' + QUERY;
 
 // Fallback copy bundled inside the installer (used when the web address cannot be reached).
 protocol.registerSchemesAsPrivileged([
@@ -25,7 +27,7 @@ function createWindow() {
       if (isMain && code !== -3 && !url.startsWith('app://')) win.loadURL(LOCAL);
     });
   }
-  win.loadURL(useRemote ? REMOTE : LOCAL);
+  win.loadURL(useRemote ? REMOTE + QUERY : LOCAL);
 }
 
 app.whenReady().then(() => {
