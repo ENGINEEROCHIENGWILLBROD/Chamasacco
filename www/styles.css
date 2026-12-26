@@ -50,7 +50,7 @@
 .superadmin .content::after{display:none}.superadmin .stats{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}@media(max-width:520px){.superadmin .stats{grid-template-columns:1fr 1fr}}
 
 select{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;margin-top:7px;font:inherit;background:#fff;color:var(--ink)}
-.otherorg .letterhead,.otherorg .brand-footer,.otherorg .content::after,.otherorg .side-brand img{display:none}
+.otherorg .lh-brand img,.otherorg .brand-footer,.otherorg .content::after,.otherorg .side-brand img{display:none}
 .org-panel{margin-top:15px}.org-table{width:100%}.acts{display:flex;gap:6px}.acts .btn{padding:7px 10px;font-size:12px;white-space:nowrap}
 .badge{padding:4px 9px;border-radius:20px;font-size:11px;font-weight:800;background:#3730a355;color:#a5b4fc}.s-active{background:#06503655;color:#34d399}.s-suspended{background:#7c2d1255;color:#fb923c}.s-deactivated{background:#7f1d1d55;color:#f87171}
 .d-row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:8px;margin:8px 0;text-align:right}.d-row span{color:var(--muted)}
@@ -64,3 +64,14 @@ label.check{display:flex;align-items:center;gap:8px;margin:8px 0}label.check inp
 .logo-preview{width:96px;height:96px;object-fit:contain;display:block;margin:8px 0}#config>.p-grid,#config form>.btn{margin-top:15px}
 
 .badge{background:#e0e7ff;color:#3730a3}.s-active{background:#d1fae5;color:#047857}.s-suspended{background:#ffedd5;color:#c2410c}.s-deactivated{background:#fee2e2;color:#b91c1c}.superadmin .stat em{color:#047857}
+
+/* Super admin white menu */
+.superadmin .sidebar{background:#fff;color:#0f172a;border-right:1px solid #e5e7eb;width:280px;overflow-y:auto}.superadmin .sidebar:not(.open){left:-300px}.superadmin .sidebar.open{left:0}
+@media(min-width:851px){.superadmin .sidebar{position:sticky;top:0;bottom:auto;left:0!important;height:100vh}}
+.superadmin .side-brand{border-bottom:1px solid #eef0f3;padding-bottom:16px;margin-bottom:10px;flex-wrap:wrap}.superadmin .side-brand>div{flex:1;min-width:0}
+.superadmin .side-brand b{text-transform:uppercase;color:#4b5563;font-size:14px}.superadmin .side-brand small{color:#6b7280;text-transform:uppercase;font-size:10px}.superadmin .side-brand img{border-radius:14px}
+.owner-badge{background:#dcfce7;color:#15803d;font-size:11px;font-weight:800;padding:4px 9px;border-radius:8px}
+.superadmin .sidebar nav{gap:2px}.superadmin .nav-item{color:#111827;display:flex;align-items:center;gap:6px;padding:12px 10px}.superadmin .nav-item.active,.superadmin .nav-item:hover{background:#f1f5f9;color:#111827}.superadmin .nav-item.hidden{display:none}
+.nav-ico{width:20px;height:20px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}
+.superadmin .logout{display:flex;align-items:center;gap:15px;justify-content:flex-start;color:#991b1b;border:0;border-top:1px solid #eef0f3;border-radius:0;background:transparent;padding:16px 10px;margin-top:14px!important;flex-shrink:0;box-shadow:none}
+.sync-note{position:relative;z-index:1;margin:12px 18px 0;padding:10px 14px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:13px}.lh-name em.hidden{display:none}

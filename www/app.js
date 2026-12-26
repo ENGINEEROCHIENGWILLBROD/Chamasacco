@@ -1,7 +1,7 @@
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",security:"Security & Access",logs:"Activity Logs",notices:"Notifications",support:"Support",profile:"My Profile",usage:"Usage & Monitoring",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",security:"Security & Access",logs:"Activity Logs",notices:"Notifications",support:"Support",profile:"My Profile",register:"Client Registration",usage:"Usage & Monitoring",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -42,13 +42,30 @@ function showModal(title,html,wide){$("modalTitle").textContent=title;$("recordF
 const SUPERAPP=new URLSearchParams(location.search).get("app")==="superadmin";
 if(SUPERAPP){document.title="Chamas & Saccos Super Admin";$("authView").classList.add("superapp");const i=$("authView").querySelector(".brand-logo");i.src="assets/superadmin-logo.png";i.alt="Chamas & Saccos Super Admin"}
 let config={};
+/* Super admin menu: order, labels and icons */
+const icons={dashboard:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+orgs:'<path d="M4 21V4h9v17M13 10h7v11M2 21h20M7 8h3M7 12h3M7 16h3"/>',register:'<circle cx="10" cy="7" r="4"/><path d="M3 21a7 7 0 0 1 11-5.7M19 14v6M16 17h6"/>',
+chairmen:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 15a7 7 0 0 1 4 6"/>',subs:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M16 15h2"/>',
+usage:'<path d="M3 21h18M5 17v-3M10 17v-6M15 17v-4M19 17v-8M4 11l6-5 5 3 6-6"/>',security:'<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>',
+logs:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9zM9 11h6M9 15h6"/>',notices:'<path d="M6 16V10a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>',
+support:'<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H5a1 1 0 0 1-1-1zM20 14h-3v5h2a1 1 0 0 0 1-1zM17 19c0 2-2 2-4 2"/>',
+settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/><circle cx="12" cy="12" r="7"/>',
+profile:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3.500"/><path d="M6 19a7 7 0 0 1 12 0"/>',out:'<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>'};
+const svg=k=>`<svg class="nav-ico" viewBox="0 0 24 24">${icons[k]}</svg>`;
+const superMenu=[["dashboard","Dashboard"],["orgs","Chamas & Saccos"],["register","Client Registration"],["chairmen","Client Accounts"],["subs","Subscriptions & Plans"],["usage","Platform Monitoring"],["security","Security & Access Control"],["logs","Activity & Audit Logs"],["notices","Notifications"],["support","Support Center"],["settings","System Configuration"],["profile","Super Admin Profile"]];
+let plainMenu;
+function arrangeMenu(boss){const nav=$("mainNav"),out=$("logoutBtn");
+if(!plainMenu)plainMenu={items:[...nav.children].map(b=>[b,b.innerHTML]),out:out.innerHTML,titles:{...pages}};
+if(boss){for(const[key,label]of superMenu){const b=nav.querySelector(`[data-page="${key}"]`);b.innerHTML=`${svg(key)}<span>${esc(label)}</span>`;pages[key]=label;nav.append(b)}out.innerHTML=`${svg("out")}<span>Sign Out</span>`}
+else{for(const[b,html]of plainMenu.items){b.innerHTML=html;nav.append(b)}out.innerHTML=plainMenu.out;Object.assign(pages,plainMenu.titles)}}
 async function loadConfig(){if(!sb)return;const{data,error}=await sb.rpc("platform_config");if(!error&&data)config=data;
 if(typeof SUPERAPP!=="undefined"&&SUPERAPP&&config.logo)$("authView").querySelector(".brand-logo").src=config.logo}
 function setBrand(boss){
 const logo=boss?(config.logo||"assets/superadmin-logo.png"):"assets/sunrise360-logo.png";
 document.querySelectorAll(".side-brand img,.lh-brand img").forEach(i=>{i.src=logo;i.alt=boss?"Chamas & Saccos Super Admin":"Sunrise 360 Development Group"});
 document.querySelector(".side-brand b").textContent=boss?(config.name||"Chamas & Saccos"):"Sunrise 360";
-document.querySelector(".side-brand small").textContent=boss?"Super Admin":"Group Management";
+document.querySelector(".side-brand small").textContent=boss?"Super Admin Control Panel":"Group Management";
+document.querySelector(".owner-badge")?.remove();if(boss)document.querySelector(".side-brand").insertAdjacentHTML("beforeend",'<span class="owner-badge">Owner</span>');
 $("appView").classList.toggle("superadmin",boss);
 for(const p of ["members","contributions","loans","transactions","reports"])document.querySelector(`[data-page="${p}"]`).classList.toggle("hidden",boss);
 document.querySelector(".topbar small").textContent=boss?"Platform Control":"Sunrise 360 Development Group"}
@@ -70,9 +87,9 @@ const max=Math.max(1,...d.monthly.map(m=>m.n));
 box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
 <div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Chama &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
 <div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
-function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin");$("navLogs").classList.toggle("hidden",r!=="super_admin");$("navNotices").classList.toggle("hidden",r!=="super_admin");$("navProfile").classList.toggle("hidden",r!=="super_admin")}
+function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin");$("navLogs").classList.toggle("hidden",r!=="super_admin");$("navNotices").classList.toggle("hidden",r!=="super_admin");$("navProfile").classList.toggle("hidden",r!=="super_admin");$("navRegister").classList.toggle("hidden",r!=="super_admin");arrangeMenu(r==="super_admin")}
 function setOrg(me){const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
-function showLogin(){document.getElementById("noticeArea")?.remove();document.getElementById("mfaForm").classList.add("hidden");document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
+function showLogin(){stopSync();document.getElementById("noticeArea")?.remove();document.getElementById("mfaForm").classList.add("hidden");document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
 const aal=(await sb.auth.mfa?.getAuthenticatorAssuranceLevel())?.data;
 if(aal&&aal.nextLevel==="aal2"&&aal.currentLevel!=="aal2"){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("mfaForm").classList.remove("hidden");return}
@@ -93,7 +110,7 @@ if(me.suspended){toast("Your account is suspended. Contact the super admin.");aw
 if(me.temp_expired){toast("Your temporary password has expired. Ask the super admin for a new one.");await sb.auth.signOut();showLogin();return}
 if(me.must_change_password){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("newPassForm").classList.remove("hidden");return}
 if(me.role==="chairman"&&me.profile_done===false){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("profileForm").classList.remove("hidden");$("profName").value=me.full_name||"";$("profPhone").value=me.phone||"";return}
-$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");setRole(me.role);setOrg(me);await showApp();showNotices(me.role)}
+$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");setRole(me.role);setOrg(me);await showApp();if(me.role==="chairman")startSync();else showNotices(me.role)}
 $("profileForm").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;try{await rpc("complete_profile",{p_name:$("profName").value,p_phone:$("profPhone").value});toast("Account setup complete");await enter()}catch(x){toast(x.message)}b.disabled=false};
 async function adminCall(body){
 const{data,error}=await sb.functions.invoke("admin-users",{body});
@@ -278,16 +295,42 @@ $("logFilters").onchange=e=>{const k=e.target.dataset.key;if(k){logFilter[k]=e.t
 $("clearLogs").onclick=()=>{Object.keys(logFilter).forEach(k=>logFilter[k]="");load()};
 load()}
 
+/* ---------- Keep the chama app in step with the super admin ---------- */
+let syncTimer,syncSeen="",contactHtml,supportInfo={};
+function stopSync(){clearInterval(syncTimer);syncTimer=null;syncSeen="";supportInfo={};document.getElementById("syncNote")?.remove();if(contactHtml!==undefined)document.querySelector(".lh-contact").innerHTML=contactHtml}
+function startSync(){clearInterval(syncTimer);syncTimer=setInterval(chamaSync,20000);chamaSync()}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&syncTimer)chamaSync()});
+async function chamaSync(){
+if(!user||demo||!syncTimer)return;const id=user.id;
+const{data:d,error}=await sb.rpc("chama_sync");
+if(error||!d||user?.id!==id||!syncTimer)return;
+if(d.blocked){await sb.auth.signOut();showLogin();toast(d.blocked);return}
+const now=JSON.stringify(d);if(now===syncSeen)return;syncSeen=now;
+const o=d.org;supportInfo=d.support||{};
+document.querySelector(".side-brand b").textContent=o.founder?"Sunrise 360":o.name;
+document.querySelector(".lh-name b").textContent=o.founder?"SUNRISE 360":o.name;
+document.querySelector(".lh-name span").textContent=o.founder?"DEVELOPMENT GROUP":"";
+document.querySelector(".lh-name em").classList.toggle("hidden",!o.founder);
+const list=document.querySelector(".lh-contact");contactHtml??=list.innerHTML;
+const own=[o.location,o.phone,o.email].filter(Boolean);
+list.innerHTML=own.length?own.map(x=>`<li><span>${esc(x)}</span></li>`).join(""):o.founder?contactHtml:"";
+document.getElementById("syncNote")?.remove();
+const lines=[],left=o.expiry?Math.ceil((new Date(o.expiry+"T23:59")-Date.now())/864e5):null;
+if(!o.founder&&left!==null&&left<=14)lines.push(`Your ${o.plan} subscription ends on ${day(o.expiry)}.`);
+if(d.readonly.length)lines.push(`As ${d.role} you can view but not change: ${d.readonly.join(", ")}.`);
+if(lines.length){const n=document.createElement("div");n.id="syncNote";n.className="sync-note";n.textContent=lines.join(" ");$("pageContent").before(n)}
+showNotices("chairman",d.notices)}
+
 /* ---------- Messages shown to client administrators ---------- */
-async function showNotices(role){
-document.getElementById("noticeArea")?.remove();if(role!=="chairman"||!user)return;
-const{data,error}=await sb.rpc("my_notices");if(error||!data?.length||!user)return;
+async function showNotices(role,given){
+if(role!=="chairman"||!user)return;
+const{data,error}=given?{data:given}:await sb.rpc("my_notices");if(error||!user)return;document.getElementById("noticeArea")?.remove();if(!data?.length)return;
 const key="sunrise360_read_"+user.id;let read=[];try{read=JSON.parse(localStorage.getItem(key)||"[]")}catch{}
 const list=data.filter(n=>!read.includes(n.id));if(!list.length)return;
 const area=document.createElement("div");area.id="noticeArea";
 area.innerHTML=list.map(n=>`<div class="notice"><div><small>${esc(n.kind)} · ${day(n.created_at)}</small><b>${esc(n.title)}</b><p>${esc(n.body)}</p></div><button class="btn outline" data-read="${esc(n.id)}">Mark as read</button></div>`).join("");
 area.onclick=e=>{const b=e.target.closest("[data-read]");if(!b)return;read.push(b.dataset.read);try{localStorage.setItem(key,JSON.stringify(read.slice(-100)))}catch{}b.parentElement.remove()};
-$("content").before(area)}
+$("pageContent").before(area)}
 
 /* ---------- Super admin: notifications ---------- */
 const noticeKinds={"Announcement":["",""],"System update":["System update","A new version of the app is available. Open the app and tap Update now."],"Maintenance":["Scheduled maintenance","The system will be under maintenance on [date] from [time] to [time]. Please save your work before then."],"Subscription reminder":["Your subscription is expiring","Your subscription is about to expire. Please renew it to keep using the system."],"Account activation":["Your account is active","Your account has been activated. Open the Chamas & Saccos app and sign in."],"Password reset":["Your password was reset","Your password has been reset. You will receive a temporary password separately."]};
@@ -326,7 +369,7 @@ const tone=s=>s==="resolved"?"active":s==="open"?"suspended":"pending";
 async function renderSupport(el){
 const boss=window.SUNRISE_ROLE==="super_admin";
 el.innerHTML=`<div class="page-head"><div><h2>Support &amp; Assistance</h2><p>${boss?"Requests and complaints from client administrators":"Ask for help or report a problem"}</p></div>${boss?"":'<button class="btn solid" id="newTicket">＋ New request</button>'}</div><div id="tickets"><div class="panel">Loading…</div></div>`;
-if(!boss)$("newTicket").onclick=openTicket;
+if(!boss){$("newTicket").onclick=openTicket;const h=[supportInfo.phone,supportInfo.email].filter(Boolean);if(h.length)el.querySelector(".page-head p").textContent="Ask for help, report a problem, or reach "+(supportInfo.platform||"support")+": "+h.join(" · ")}
 const box=$("tickets");let all;
 try{all=await rpc("ticket_list")}catch(x){box.innerHTML=`<div class="panel">${esc(x.message)}</div>`;return}
 if(!box.isConnected)return;
@@ -444,6 +487,7 @@ else if(active==="logs")renderLogs(el);
 else if(active==="notices")renderNotices(el);
 else if(active==="support")renderSupport(el);
 else if(active==="profile")renderProfile(el);
+else if(active==="register"){el.innerHTML=`<div class="page-head"><div><h2>Client Registration</h2><p>Create a login for a Chama or Sacco administrator</p></div></div><div class="panel"><p class="p-none">1. Register the organization under Chamas &amp; Saccos and activate it.<br>2. Register its administrator here.<br>3. Send them the temporary password.</p><button class="btn solid" id="startRegister">＋ Register client administrator</button></div>`;$("startRegister").onclick=()=>openChair()}
 else if(active==="settings"&&boss)renderConfig(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
