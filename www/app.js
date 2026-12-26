@@ -1,7 +1,7 @@
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",chairmen:"Chairman accounts",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -20,16 +20,58 @@ const memberTotal=m=>Math.max(0,monthsSum(m)-m.depositDed-m.interestDed);
 const members=()=>records.members.map(norm);
 const totalContrib=()=>members().reduce((n,m)=>n+memberTotal(m),0)+sum(records.contributions);
 
-async function initSupabase(){const{url,anonKey}=supabaseConfig;if(!url||url.startsWith("PASTE_")||anonKey.startsWith("PASTE_"))return;try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");sb=createClient(url,anonKey);sb.auth.onAuthStateChange((_event,session)=>setTimeout(()=>{if(demo)return;const u=session?.user||null;if(u){if(user?.id!==u.id){user=u;showApp()}}else{user=null;$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}},0))}catch(e){console.error(e);toast("Could not reach Supabase. Check internet, or use the demo preview.")}}initSupabase();
+async function initSupabase(){const{url,anonKey}=supabaseConfig;if(!url||url.startsWith("PASTE_")||anonKey.startsWith("PASTE_"))return;try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");sb=createClient(url,anonKey);sb.auth.onAuthStateChange((_event,session)=>setTimeout(()=>{if(demo)return;const u=session?.user||null;if(u){if(user?.id!==u.id){user=u;enter()}}else showLogin()},0))}catch(e){console.error(e);toast("Could not reach Supabase. Check internet, or use the demo preview.")}}initSupabase();
 
 $("loginForm").onsubmit=async e=>{e.preventDefault();if(!sb)return toast("Supabase is not connected. Add Supabase settings, or use the demo preview.");demo=false;try{const{error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)throw error}catch(x){toast(x.message)}};
 $("demoBtn").onclick=()=>{localStorage.setItem("sunrise360_wasDemo","1");demo=true;user={email:"Demo administrator"};showApp()};
-$("logoutBtn").onclick=async()=>{localStorage.removeItem("sunrise360_wasDemo");if(sb&&!demo)await sb.auth.signOut();demo=false;user=null;$("appView").classList.add("hidden");$("authView").classList.remove("hidden")};
+$("logoutBtn").onclick=async()=>{localStorage.removeItem("sunrise360_wasDemo");if(sb&&!demo)await sb.auth.signOut();demo=false;showLogin()};
 $("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
 $("mainNav").onclick=e=>{let b=e.target.closest("[data-page]");if(!b)return;active=b.dataset.page;document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x===b));$("sidebar").classList.remove("open");render()};
 $("closeModal").onclick=closeModal;
 function closeModal(){$("modal").classList.add("hidden")}
 function showModal(title,html,wide){$("modalTitle").textContent=title;$("recordForm").innerHTML=html;$("recordForm").onsubmit=null;$("modal").querySelector(".modal-card").classList.toggle("wide",!!wide);$("modal").classList.remove("hidden")}
+
+/* ---------- Roles and first sign-in ---------- */
+function setRole(r){window.SUNRISE_ROLE=r;$("navChairmen").classList.toggle("hidden",r!=="super_admin")}
+function showLogin(){user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
+async function enter(){
+const id=user.id,key="sunrise360_role_"+id;
+const{data,error}=await sb.rpc("my_access");
+if(user?.id!==id)return;
+let me=data?.[0];
+if(error){const c=localStorage.getItem(key);me={role:c,must_change_password:false};if(error.code==="PGRST202")toast("Super admin setup is not finished. Run superadmin.sql in Supabase.")}
+else if(!me){toast("This account has no access. Contact the super admin.");await sb.auth.signOut();return}
+else localStorage.setItem(key,me.role);
+if(me.must_change_password){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("newPassForm").classList.remove("hidden");return}
+setRole(me.role);await showApp()}
+async function adminCall(body){
+const{data,error}=await sb.functions.invoke("admin-users",{body});
+if(error){let msg=error.message;try{msg=(await error.context.json()).error||msg}catch{}throw new Error(msg)}
+return data}
+$("cancelPass").onclick=async()=>{await sb.auth.signOut();showLogin()};
+$("newPassForm").onsubmit=async e=>{e.preventDefault();const p=$("newPass").value,b=e.target.querySelector("button");
+if(p!==$("confirmPass").value)return toast("The two passwords do not match.");
+b.disabled=true;try{const email=user.email;await adminCall({action:"set_password",password:p});const{error}=await sb.auth.signInWithPassword({email,password:p});if(error)throw error;$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("loginForm").classList.remove("hidden");toast("Password saved");await enter()}catch(x){toast(x.message)}b.disabled=false};
+
+/* ---------- Super admin: chairman accounts ---------- */
+async function renderChairmen(el){
+el.innerHTML=`<div class="page-head"><div><h2>Chairman accounts</h2><p>Create and manage chairman sign-ins.</p></div><button class="btn solid" id="addChair">＋ Create chairman</button></div><div class="panel" id="chairList"><div class="empty">Loading…</div></div>`;
+$("addChair").onclick=openChair;
+const box=$("chairList");
+try{const{chairmen}=await adminCall({action:"list"});
+box.innerHTML=chairmen.length?chairmen.map(c=>`<div class="chair-row"><div><b>${esc(c.name||c.email)}</b><small>${esc(c.email)} · ${c.pending?"Waiting for first sign-in":"Active"}</small></div><div class="head-actions"><button class="btn outline" data-act="reset" data-email="${esc(c.email)}">New temporary password</button><button class="btn danger" data-act="remove" data-email="${esc(c.email)}">Remove</button></div></div>`).join(""):'<div class="empty">No chairman account yet.</div>';
+box.onclick=async e=>{const b=e.target.closest("[data-act]");if(!b)return;
+if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to confirm";return}
+b.disabled=true;try{const r=await adminCall({action:b.dataset.act,email:b.dataset.email});if(r.password)showTemp(r);else toast("Chairman removed");render()}catch(x){toast(x.message);b.disabled=false}}}
+catch(x){box.innerHTML=`<div class="empty">Could not load accounts: ${esc(x.message)}</div>`}}
+function openChair(){
+showModal("Create chairman",`<div class="form-grid"><label>Full name<input name="name" required></label><label>Email address<input name="email" type="email" required></label></div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Create account</button></div>`);
+$("cancelForm").onclick=closeModal;
+$("recordForm").onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector(".solid");b.disabled=true;try{const r=await adminCall({action:"create",name:f.elements.name.value,email:f.elements.email.value});render();showTemp(r)}catch(x){toast(x.message);b.disabled=false}}}
+function showTemp({email,password}){
+showModal("Temporary password",`<p>Give these to the chairman. The password is shown only now.</p><p>Email: <b>${esc(email)}</b></p><p>Temporary password: <b class="temp-pass">${esc(password)}</b></p><div class="modal-actions"><button type="button" class="btn outline" id="copyTemp">Copy</button><button type="button" class="btn solid" id="doneTemp">Done</button></div>`);
+$("copyTemp").onclick=()=>navigator.clipboard.writeText(`Email: ${email}\nTemporary password: ${password}`).then(()=>toast("Copied"),()=>toast("Could not copy. Write it down."));
+$("doneTemp").onclick=closeModal}
 
 async function showApp(){$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("year").textContent=new Date().getFullYear();$("connectionState").textContent=demo?"Demo preview":"Supabase connected";await load();render()}
 async function load(){if(demo){try{records={...records,...JSON.parse(localStorage.getItem("sunrise360_demo")||"{}")}}catch{}return}if(!sb)return;for(const k of Object.keys(records)){records[k]=[];try{for(let from=0;;from+=1000){const{data,error}=await sb.from(k).select("*").order("created_at").order("id").range(from,from+999);if(error)throw error;records[k].push(...data);if(data.length<1000)break}}catch(e){console.warn(e);toast("Could not load "+k+": "+e.message)}}}
@@ -41,6 +83,7 @@ function table(k,a){if(!a.length)return'<div class="empty">No records yet. Add t
 function render(){let el=$("pageContent");$("pageTitle").textContent=pages[active];el.classList.toggle("home",active==="dashboard");
 if(active==="dashboard")el.innerHTML=`<div class="page-head"><div><h2>Good day 👋</h2><p>Here's the group's financial overview.</p></div><button class="btn solid" data-add="contributions">＋ Record contribution</button></div><div class="stats"><div class="stat"><small>Registered members</small><strong>${records.members.length}</strong></div><div class="stat"><small>Total contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans issued</small><strong>${money(sum(records.loans)+members().reduce((n,m)=>n+m.loan,0))}</strong></div><div class="stat"><small>Transactions</small><strong>${records.transactions.length+records.contributions.length}</strong></div></div><div class="panel"><h3>Recent contributions</h3>${table("contributions",records.contributions.slice(-5).reverse())}</div>`;
 else if(active==="members")renderMembers(el);
+else if(active==="chairmen")renderChairmen(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
 else el.innerHTML=`<div class="panel"><h2>Sunrise 360 Development Group</h2><p>Sunrise 360 Group · Together We Grow</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
