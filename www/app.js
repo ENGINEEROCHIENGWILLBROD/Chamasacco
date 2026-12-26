@@ -39,7 +39,27 @@ const logo="assets/"+(boss?"superadmin-logo.png":"sunrise360-logo.png");
 document.querySelectorAll(".side-brand img,.lh-brand img").forEach(i=>{i.src=logo;i.alt=boss?"Chamas & Saccos Super Admin":"Sunrise 360 Development Group"});
 document.querySelector(".side-brand b").textContent=boss?"Chamas & Saccos":"Sunrise 360";
 document.querySelector(".side-brand small").textContent=boss?"Super Admin":"Group Management";
-$("appView").classList.toggle("superadmin",boss)}
+$("appView").classList.toggle("superadmin",boss);
+for(const p of ["members","contributions","loans","transactions","reports"])document.querySelector(`[data-page="${p}"]`).classList.toggle("hidden",boss);
+document.querySelector(".topbar small").textContent=boss?"Platform Control":"Sunrise 360 Development Group"}
+
+/* ---------- Super admin: platform dashboard ---------- */
+async function renderPlatform(el){
+el.innerHTML=`<div class="page-head"><div><h2>Platform Overview</h2><p>All Chamas &amp; Saccos on the platform</p></div><button class="btn outline" id="refreshStats">↻ Refresh</button></div><div id="platform"><div class="panel">Loading…</div></div>`;
+$("refreshStats").onclick=()=>render();
+const box=$("platform"),t0=Date.now();
+const[stats,accounts]=await Promise.all([sb.rpc("platform_stats"),adminCall({action:"list"}).then(()=>true,()=>false)]);
+if(!box.isConnected)return;
+const d=stats.data,ms=Date.now()-t0;
+const card=(icon,tone,label,value,note)=>`<div class="stat"><i class="ico ${tone}">${icon}</i><strong>${value}</strong><small>${label}</small><em>${note||""}</em></div>`;
+const list=(title,rows)=>`<div class="panel"><h3>${title}</h3>${rows.length?rows.map(r=>`<div class="p-row"><span><b>${esc(r.name)}</b><small>${r.kind==="sacco"?"Sacco":"Chama"}</small></span><small>${r.at?new Date(r.at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"—"}</small></div>`).join(""):'<p class="p-none">None yet</p>'}</div>`;
+const health=(label,ok,note)=>`<div class="p-row"><span><i class="dot ${ok?"ok":"bad"}"></i>${label}</span><small>${note}</small></div>`;
+const healthPanel=`<div class="panel"><h3>System health</h3>${health("Internet",navigator.onLine,navigator.onLine?"Connected":"Offline")}${health("Database",!!d,d?"Connected · "+ms+" ms":"Not responding")}${health("Account service",accounts,accounts?"Connected":"Not responding")}<div class="p-row"><span>App version</span><small>${esc(window.SUNRISE_VERSION||"—")}</small></div></div>`;
+if(!d){box.innerHTML=`<div class="panel"><b>Could not load platform figures.</b><p class="p-none">${stats.error?.code==="PGRST202"?"Run supabase/dashboard.sql in the Supabase SQL Editor, then tap Refresh.":esc(stats.error?.message||"")}</p></div>${healthPanel}`;return}
+const max=Math.max(1,...d.monthly.map(m=>m.n));
+box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
+<div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Chama &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
+<div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
 function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin")}
 function showLogin(){$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
@@ -82,20 +102,21 @@ showModal("Temporary password",`<p>Give these to the chairman. The password is s
 $("copyTemp").onclick=()=>navigator.clipboard.writeText(`Email: ${email}\nTemporary password: ${password}`).then(()=>toast("Copied"),()=>toast("Could not copy. Write it down."));
 $("doneTemp").onclick=closeModal}
 
-async function showApp(){$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("year").textContent=new Date().getFullYear();$("connectionState").textContent=demo?"Demo preview":"Supabase connected";await load();render()}
+async function showApp(){$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("year").textContent=new Date().getFullYear();$("connectionState").textContent=demo?"Demo preview":window.SUNRISE_ROLE==="super_admin"?"● Super Admin":"Supabase connected";await load();render()}
 async function load(){if(demo){try{records={...records,...JSON.parse(localStorage.getItem("sunrise360_demo")||"{}")}}catch{}return}if(!sb)return;for(const k of Object.keys(records)){records[k]=[];try{for(let from=0;;from+=1000){const{data,error}=await sb.from(k).select("*").order("created_at").order("id").range(from,from+999);if(error)throw error;records[k].push(...data);if(data.length<1000)break}}catch(e){console.warn(e);toast("Could not load "+k+": "+e.message)}}}
 async function dbRun(query){const{data,error}=await query.select().single();if(error)throw error;return data}
 
 /* ---------- Generic tables (contributions, loans, transactions) ---------- */
 function table(k,a){if(!a.length)return'<div class="empty">No records yet. Add the first record.</div>';let cols=["date","member","amount","note"];return`<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${a.map(r=>`<tr>${cols.map(c=>`<td>${c==="amount"?money(r[c]):esc(r[c]??"—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
 
-function render(){let el=$("pageContent");$("pageTitle").textContent=pages[active];el.classList.toggle("home",active==="dashboard");
+function render(){let el=$("pageContent");$("pageTitle").textContent=pages[active];const boss=window.SUNRISE_ROLE==="super_admin";el.classList.toggle("home",active==="dashboard"&&!boss);
+if(boss&&active==="dashboard"){renderPlatform(el);return}
 if(active==="dashboard")el.innerHTML=`<div class="page-head"><div><h2>Good day 👋</h2><p>Here's the group's financial overview.</p></div><button class="btn solid" data-add="contributions">＋ Record contribution</button></div><div class="stats"><div class="stat"><small>Registered members</small><strong>${records.members.length}</strong></div><div class="stat"><small>Total contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans issued</small><strong>${money(sum(records.loans)+members().reduce((n,m)=>n+m.loan,0))}</strong></div><div class="stat"><small>Transactions</small><strong>${records.transactions.length+records.contributions.length}</strong></div></div><div class="panel"><h3>Recent contributions</h3>${table("contributions",records.contributions.slice(-5).reverse())}</div>`;
 else if(active==="members")renderMembers(el);
 else if(active==="chairmen")renderChairmen(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
-else el.innerHTML=`<div class="panel"><h2>Sunrise 360 Development Group</h2><p>Sunrise 360 Group · Together We Grow</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
+else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
 el.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openForm(b.dataset.add));if($("exportCsv"))$("exportCsv").onclick=exportCsv;if($("checkUpdate"))$("checkUpdate").onclick=async()=>{toast("Checking for updates…");const r=window.sunriseCheckUpdate?await window.sunriseCheckUpdate():"unavailable";toast(r==="available"?"Update available — tap Update now at the bottom":r==="latest"?"You are on the latest version":"Updates work in the installed app or the web address, not in this preview.")}}
 
 /* ---------- Members page ---------- */
