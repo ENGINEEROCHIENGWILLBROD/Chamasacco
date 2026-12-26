@@ -1,7 +1,7 @@
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",security:"Security & Access",usage:"Usage & Monitoring",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",security:"Security & Access",logs:"Activity Logs",usage:"Usage & Monitoring",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -67,7 +67,7 @@ const max=Math.max(1,...d.monthly.map(m=>m.n));
 box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
 <div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Chama &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
 <div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
-function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin")}
+function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin");$("navLogs").classList.toggle("hidden",r!=="super_admin")}
 function setOrg(me){const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
 function showLogin(){document.getElementById("mfaForm").classList.add("hidden");document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
@@ -245,6 +245,22 @@ $("lockBtn").onclick=async e=>{const b=e.target;if(b.dataset.sure!=="1"){b.datas
 box.onclick=async e=>{const b=e.target.closest("[data-end]");if(!b)return;try{await rpc("end_session",{p_id:b.dataset.end});toast("Session ended");drawSecurity()}catch(x){toast(x.message)}};
 box.onchange=async e=>{const c=e.target;if(!c.dataset.role)return;try{await rpc("set_permission",{p_role:c.dataset.role,p_section:c.dataset.section,p_edit:c.checked});toast("Saved")}catch(x){toast(x.message);c.checked=!c.checked}}}
 
+/* ---------- Super admin: activity logs ---------- */
+const logFilter={org:"",user:"",action:"",from:"",to:""};
+async function renderLogs(el){
+el.innerHTML=`<div class="page-head"><div><h2>System Activity &amp; Audit Logs</h2><p>Who did what, and when</p></div><button class="btn outline" id="clearLogs">Clear filters</button></div><div class="panel org-panel"><div class="form-grid" id="logFilters"></div></div><div class="panel org-panel" id="logRows">Loading…</div>`;
+let turn=0;
+async function load(){const mine=++turn,box=$("logRows"),f=logFilter;
+let d;try{d=await rpc("activity_log",{p_org:f.org,p_user:f.user,p_action:f.action,p_from:f.from?new Date(f.from+"T00:00").toISOString():null,p_to:f.to?new Date(new Date(f.to+"T00:00").getTime()+864e5).toISOString():null})}catch(x){box.textContent=x.message;return}
+if(!box.isConnected||mine!==turn)return;
+const select=(key,label,list)=>`<label>${label}<select data-key="${key}"><option value="">All</option>${[...list].sort().map(v=>`<option${v===f[key]?" selected":""}>${esc(v)}</option>`).join("")}</select></label>`;
+const date=(key,label)=>`<label>${label}<input type="date" data-key="${key}" value="${esc(f[key])}"></label>`;
+$("logFilters").innerHTML=select("org","Organization",d.orgs)+select("user","User",d.users)+select("action","Action",d.actions)+date("from","From date")+date("to","To date");
+box.innerHTML=d.rows.length?`<p class="p-none">${d.rows.length} record(s)${d.rows.length===500?" (newest 500; narrow the filters)":""}</p><div class="table-wrap"><table class="org-table"><thead><tr><th>Date &amp; time</th><th>By</th><th>Action</th><th>Target</th><th>Organization</th></tr></thead><tbody>${d.rows.map(r=>`<tr><td>${when(r.at)}</td><td>${esc(r.actor)}</td><td>${esc(r.action)}</td><td>${esc(r.target)}</td><td>${esc(r.org||"—")}</td></tr>`).join("")}</tbody></table></div>`:'<p class="p-none">No activity matches.</p>'}
+$("logFilters").onchange=e=>{const k=e.target.dataset.key;if(k){logFilter[k]=e.target.value;load()}};
+$("clearLogs").onclick=()=>{Object.keys(logFilter).forEach(k=>logFilter[k]="");load()};
+load()}
+
 /* ---------- Super admin: chairman accounts ---------- */
 let clientQuery="";
 const when=d=>d?new Date(d).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"Never";
@@ -307,6 +323,7 @@ else if(active==="orgs")renderOrgs(el);
 else if(active==="subs")renderSubs(el);
 else if(active==="usage")renderUsage(el);
 else if(active==="security")renderSecurity(el);
+else if(active==="logs")renderLogs(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
 else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
