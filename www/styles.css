@@ -62,3 +62,4 @@ select{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:1
 .badge{padding:4px 9px;border-radius:20px;font-size:11px;font-weight:800;background:#3730a355;color:#a5b4fc}.s-active{background:#06503655;color:#34d399}.s-suspended{background:#7c2d1255;color:#fb923c}.s-deactivated{background:#7f1d1d55;color:#f87171}
 .superadmin .org-panel input{background:#070d1c;color:#eef2ff}.superadmin .chip{background:transparent;color:#cbd5f5;border-color:#2c3a5e;text-transform:capitalize}.superadmin .chip.on{background:#2a1d55}.superadmin .org-table th,.superadmin .org-table td{background:transparent;color:#eef2ff;border-color:var(--line)}
 .d-row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:8px;margin:8px 0;text-align:right}.d-row span{color:var(--muted)}
+.modal-actions{flex-wrap:wrap}

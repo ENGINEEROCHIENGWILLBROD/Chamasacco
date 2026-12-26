@@ -1,7 +1,7 @@
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Chairman accounts",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -62,7 +62,7 @@ box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.to
 <div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
 function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin")}
 function setOrg(me){const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
-function showLogin(){document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
+function showLogin(){document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
 const id=user.id,key="sunrise360_role_"+id;
 const{data,error}=await sb.rpc("my_access");
@@ -73,8 +73,12 @@ else if(!me){toast("This account has no access. Contact the super admin.");await
 else localStorage.setItem(key,me.role);
 if(SUPERAPP&&me.role!=="super_admin"){toast("This app is for the super admin only.");await sb.auth.signOut();showLogin();return}
 if(me.role==="chairman"&&me.org_status!==undefined&&me.org_status!=="active"){toast(me.org_status?"Your organization is "+me.org_status+". Contact the super admin.":"No organization is assigned to you. Contact the super admin.");await sb.auth.signOut();showLogin();return}
+if(me.suspended){toast("Your account is suspended. Contact the super admin.");await sb.auth.signOut();showLogin();return}
+if(me.temp_expired){toast("Your temporary password has expired. Ask the super admin for a new one.");await sb.auth.signOut();showLogin();return}
 if(me.must_change_password){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("newPassForm").classList.remove("hidden");return}
-setRole(me.role);setOrg(me);await showApp()}
+if(me.role==="chairman"&&me.profile_done===false){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("profileForm").classList.remove("hidden");$("profName").value=me.full_name||"";$("profPhone").value=me.phone||"";return}
+$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");setRole(me.role);setOrg(me);await showApp()}
+$("profileForm").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;try{await rpc("complete_profile",{p_name:$("profName").value,p_phone:$("profPhone").value});toast("Account setup complete");await enter()}catch(x){toast(x.message)}b.disabled=false};
 async function adminCall(body){
 const{data,error}=await sb.functions.invoke("admin-users",{body});
 if(error){let msg=error.message;try{msg=(await error.context.json()).error||msg}catch{}throw new Error(msg)}
@@ -126,26 +130,38 @@ $("cancelForm").onclick=closeModal;
 $("recordForm").onsubmit=async e=>{e.preventDefault();try{await rpc("org_delete",{p_id:o.id,p_confirm:e.target.elements.confirm.value});closeModal();render();toast("Organization deleted")}catch(x){toast(x.message)}}}
 
 /* ---------- Super admin: chairman accounts ---------- */
+const clientStatus=c=>c.suspended?["Suspended","suspended"]:c.must_change_password?(c.expired?["Temporary password expired","deactivated"]:[c.last_sign_in_at?"Password not changed":"Invited","pending"]):c.profile_done?["Active","active"]:["Profile not completed","pending"];
 async function renderChairmen(el){
-el.innerHTML=`<div class="page-head"><div><h2>Chairman accounts</h2><p>Create and manage chairman sign-ins.</p></div><button class="btn solid" id="addChair">＋ Create chairman</button></div><div class="panel" id="chairList"><div class="empty">Loading…</div></div>`;
+el.innerHTML=`<div class="page-head"><div><h2>Client accounts</h2><p>Register client administrators and issue their logins.</p></div><button class="btn solid" id="addChair">＋ Register client administrator</button></div><div class="panel org-panel" id="chairList">Loading…</div>`;
 $("addChair").onclick=()=>openChair();
-const box=$("chairList");
-try{const{chairmen}=await adminCall({action:"list"});
-box.innerHTML=chairmen.length?chairmen.map(c=>`<div class="chair-row"><div><b>${esc(c.name||c.email)}</b><small>${esc(c.email)} · ${c.pending?"Waiting for first sign-in":"Active"}</small></div><div class="head-actions"><button class="btn outline" data-act="reset" data-email="${esc(c.email)}">New temporary password</button><button class="btn danger" data-act="remove" data-email="${esc(c.email)}">Remove</button></div></div>`).join(""):'<div class="empty">No chairman account yet.</div>';
-box.onclick=async e=>{const b=e.target.closest("[data-act]");if(!b)return;
-if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to confirm";return}
-b.disabled=true;try{const r=await adminCall({action:b.dataset.act,email:b.dataset.email});if(r.password)showTemp(r);else toast("Chairman removed");render()}catch(x){toast(x.message);b.disabled=false}}}
-catch(x){box.innerHTML=`<div class="empty">Could not load accounts: ${esc(x.message)}</div>`}}
+const box=$("chairList");let all;
+try{all=await rpc("client_list")}catch(x){box.textContent=x.message;return}
+if(!box.isConnected)return;
+box.innerHTML=all.length?`<div class="table-wrap"><table class="org-table"><thead><tr><th>Client</th><th>Organization</th><th>Role</th><th>Status</th><th>Last login</th><th>Actions</th></tr></thead><tbody>${all.map(c=>{const[label,tone]=clientStatus(c);return`<tr><td><b>${esc(c.full_name||c.email)}</b><br><small>${esc(c.email)}${c.phone?" · "+esc(c.phone):""}</small></td><td>${esc(c.org_name||"Not assigned")}</td><td>${esc(c.client_role)}</td><td><span class="badge s-${tone}">${label}</span></td><td>${c.last_sign_in_at?new Date(c.last_sign_in_at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"Never"}</td><td><div class="acts" data-email="${esc(c.email)}">${c.must_change_password?'<button class="btn outline" data-act="resend">Resend invitation</button>':'<button class="btn outline" data-act="reset">Reset password</button>'}<button class="btn outline" data-act="${c.suspended?"activate":"suspend"}">${c.suspended?"Activate":"Suspend"}</button><button class="btn danger" data-act="remove">Remove</button></div></td></tr>`}).join("")}</tbody></table></div>`:'<p class="p-none">No client administrator yet.</p>';
+box.onclick=async e=>{const b=e.target.closest("[data-act]");if(!b)return;const act=b.dataset.act,email=b.parentElement.dataset.email,c=all.find(x=>x.email===email);
+if(act!=="activate"&&b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap to confirm";return}
+b.disabled=true;try{
+if(act==="suspend"||act==="activate"){await rpc("client_suspend",{p_email:email,p_suspended:act==="suspend"});toast(act==="suspend"?"Account suspended":"Account activated");render()}
+else if(act==="remove"){await adminCall({action:"remove",email});toast("Account removed");render()}
+else{const r=await adminCall({action:"reset",email});render();showTemp({...r,name:c.full_name,phone:c.phone,org:c.org_name})}
+}catch(x){toast(x.message);b.disabled=false}}}
 async function openChair(orgId){
 let orgs;try{orgs=await rpc("org_list")}catch(x){return toast(x.message)}
 if(!orgs.length)return toast("Register a Chama or Sacco first.");
-showModal("Create chairman",`<div class="form-grid"><label>Organization<select name="org" required>${orgs.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join("")}</select></label><label>Full name<input name="name" required></label><label>Email address<input name="email" type="email" required></label></div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Create account</button></div>`);
+showModal("Register client administrator",`<div class="form-grid"><label>Organization<select name="org" required>${orgs.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}${o.status==="active"?"":" ("+o.status+")"}</option>`).join("")}</select></label><label>Account role<select name="role"><option>Chairman</option><option>Secretary</option><option>Treasurer</option></select></label><label>Full name<input name="name" required></label><label>Email address<input name="email" type="email" required></label><label>Phone number<input name="phone" type="tel" required></label></div><p class="p-none">The organization must be Active before the client can sign in.</p><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Generate temporary password</button></div>`);
 $("cancelForm").onclick=closeModal;
-if(typeof orgId==="string")$("recordForm").elements.org.value=orgId;
-$("recordForm").onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector(".solid");b.disabled=true;try{const r=await adminCall({action:"create",name:f.elements.name.value,email:f.elements.email.value});try{await rpc("org_assign_admin",{p_email:r.email,p_org:f.elements.org.value})}catch(x){toast("Account made but not assigned: "+x.message)}render();showTemp(r)}catch(x){toast(x.message);b.disabled=false}}}
-function showTemp({email,password}){
-showModal("Temporary password",`<p>Give these to the chairman. The password is shown only now.</p><p>Email: <b>${esc(email)}</b></p><p>Temporary password: <b class="temp-pass">${esc(password)}</b></p><div class="modal-actions"><button type="button" class="btn outline" id="copyTemp">Copy</button><button type="button" class="btn solid" id="doneTemp">Done</button></div>`);
-$("copyTemp").onclick=()=>navigator.clipboard.writeText(`Email: ${email}\nTemporary password: ${password}`).then(()=>toast("Copied"),()=>toast("Could not copy. Write it down."));
+const f=$("recordForm");if(typeof orgId==="string")f.elements.org.value=orgId;
+f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f)),b=f.querySelector(".solid");b.disabled=true;
+try{const r=await adminCall({action:"create",name:d.name,email:d.email});
+try{await rpc("client_setup",{p_email:r.email,p_org:d.org,p_role:d.role,p_phone:d.phone})}catch(x){toast("Account made but details not saved: "+x.message)}
+render();showTemp({...r,name:d.name,phone:d.phone,org:orgs.find(o=>o.id===d.org)?.name})}catch(x){toast(x.message);b.disabled=false}}}
+function showTemp({email,password,name,phone,org}){
+const msg=`Hello ${name||""},\n\nYour ${org||"Chama/Sacco"} account is ready.\nEmail: ${email}\nTemporary password: ${password}\n\nOpen the Chamas & Saccos app, sign in, then create your own password. The temporary password expires in 7 days.`;
+let digits=String(phone||"").replace(/\D/g,"");if(digits.startsWith("0"))digits="254"+digits.slice(1);
+showModal("Login credentials",`<p>The password is shown only now.</p><p>Email: <b>${esc(email)}</b></p><p>Temporary password: <b class="temp-pass">${esc(password)}</b></p><div class="modal-actions"><button type="button" class="btn outline" id="mailTemp">Send by email</button>${digits?'<button type="button" class="btn outline" id="waTemp">Send by WhatsApp</button>':""}<button type="button" class="btn outline" id="copyTemp">Copy</button><button type="button" class="btn solid" id="doneTemp">Done</button></div>`);
+$("mailTemp").onclick=()=>{location.href=`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Your account login")}&body=${encodeURIComponent(msg)}`};
+if(digits)$("waTemp").onclick=()=>{location.href=`whatsapp://send?phone=${digits}&text=${encodeURIComponent(msg)}`};
+$("copyTemp").onclick=()=>navigator.clipboard.writeText(msg).then(()=>toast("Copied"),()=>toast("Could not copy. Write it down."));
 $("doneTemp").onclick=closeModal}
 
 async function showApp(){$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("year").textContent=new Date().getFullYear();$("connectionState").textContent=demo?"Demo preview":window.SUNRISE_ROLE==="super_admin"?"● Super Admin":"Supabase connected";await load();render()}
