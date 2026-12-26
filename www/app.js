@@ -1,7 +1,7 @@
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",chairmen:"Chairman accounts",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Chairman accounts",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -60,8 +60,9 @@ const max=Math.max(1,...d.monthly.map(m=>m.n));
 box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
 <div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Chama &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
 <div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
-function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin")}
-function showLogin(){$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
+function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin")}
+function setOrg(me){const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
+function showLogin(){document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
 const id=user.id,key="sunrise360_role_"+id;
 const{data,error}=await sb.rpc("my_access");
@@ -71,8 +72,9 @@ if(error){const c=localStorage.getItem(key);me={role:c,must_change_password:fals
 else if(!me){toast("This account has no access. Contact the super admin.");await sb.auth.signOut();return}
 else localStorage.setItem(key,me.role);
 if(SUPERAPP&&me.role!=="super_admin"){toast("This app is for the super admin only.");await sb.auth.signOut();showLogin();return}
+if(me.role==="chairman"&&me.org_status!==undefined&&me.org_status!=="active"){toast(me.org_status?"Your organization is "+me.org_status+". Contact the super admin.":"No organization is assigned to you. Contact the super admin.");await sb.auth.signOut();showLogin();return}
 if(me.must_change_password){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("newPassForm").classList.remove("hidden");return}
-setRole(me.role);await showApp()}
+setRole(me.role);setOrg(me);await showApp()}
 async function adminCall(body){
 const{data,error}=await sb.functions.invoke("admin-users",{body});
 if(error){let msg=error.message;try{msg=(await error.context.json()).error||msg}catch{}throw new Error(msg)}
@@ -82,10 +84,51 @@ $("newPassForm").onsubmit=async e=>{e.preventDefault();const p=$("newPass").valu
 if(p!==$("confirmPass").value)return toast("The two passwords do not match.");
 b.disabled=true;try{const email=user.email;await adminCall({action:"set_password",password:p});const{error}=await sb.auth.signInWithPassword({email,password:p});if(error)throw error;$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("loginForm").classList.remove("hidden");toast("Password saved");await enter()}catch(x){toast(x.message)}b.disabled=false};
 
+/* ---------- Super admin: Chamas & Saccos ---------- */
+let orgFilter="all",orgQuery="";
+async function rpc(name,args){const{data,error}=await sb.rpc(name,args);if(error)throw new Error(error.code==="PGRST202"?"Run supabase/organizations.sql in Supabase first.":error.message);return data}
+const day=d=>d?new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"—";
+const kindName=k=>k==="sacco"?"Sacco":"Chama";
+const adminNames=o=>o.admins.map(a=>a.name||a.email).join(", ")||"Not assigned";
+async function renderOrgs(el){
+el.innerHTML=`<div class="page-head"><div><h2>Chamas &amp; Saccos</h2><p>All organizations on the platform</p></div><div class="head-actions"><button class="btn solid" data-new="chama">＋ Register Chama</button><button class="btn solid" data-new="sacco">＋ Register Sacco</button></div></div><div class="stats" id="orgStats"></div><div class="panel org-panel"><div class="toolbar"><input id="orgSearch" type="search" placeholder="Search by name or administrator…" autocomplete="off"><div class="chips" id="orgChips"></div></div><div id="orgTable">Loading…</div></div>`;
+el.querySelectorAll("[data-new]").forEach(b=>b.onclick=()=>openOrg(null,b.dataset.new));
+const box=$("orgTable");let all;
+try{all=await rpc("org_list")}catch(x){box.textContent=x.message;return}
+if(!box.isConnected)return;
+const count=s=>all.filter(o=>o.status===s).length;
+$("orgStats").innerHTML=[["Total",all.length],["Active",count("active")],["Pending",count("pending")],["Suspended",count("suspended")],["Deactivated",count("deactivated")]].map(([l,n])=>`<div class="stat"><small>${l}</small><strong>${n}</strong></div>`).join("");
+function draw(){
+$("orgChips").innerHTML=["all","active","pending","suspended","deactivated"].map(f=>`<button type="button" class="chip${orgFilter===f?" on":""}" data-f="${f}">${f}</button>`).join("");
+const q=orgQuery.trim().toLowerCase(),list=all.filter(o=>(orgFilter==="all"||o.status===orgFilter)&&(!q||(o.name+" "+adminNames(o)).toLowerCase().includes(q)));
+box.innerHTML=list.length?`<div class="table-wrap"><table class="org-table"><thead><tr><th>Name</th><th>Type</th><th>Administrator</th><th>Plan</th><th>Status</th><th>Registered</th><th>Actions</th></tr></thead><tbody>${list.map(o=>`<tr><td><b>${esc(o.name)}</b></td><td>${kindName(o.kind)}</td><td>${esc(adminNames(o))}</td><td>${esc(o.plan)}</td><td><span class="badge s-${o.status}">${o.status}</span></td><td>${day(o.created_at)}</td><td><div class="acts" data-id="${esc(o.id)}"><button class="btn outline" data-act="view">View</button>${o.status==="active"?'<button class="btn outline" data-act="suspended">Suspend</button>':'<button class="btn outline" data-act="active">Activate</button>'}${o.status!=="deactivated"?'<button class="btn outline" data-act="deactivated">Deactivate</button>':""}${o.is_founder?"":'<button class="btn danger" data-act="delete">Delete</button>'}</div></td></tr>`).join("")}</tbody></table></div>`:'<p class="p-none">No organization matches.</p>'}
+$("orgSearch").value=orgQuery;$("orgSearch").oninput=e=>{orgQuery=e.target.value;draw()};
+$("orgChips").onclick=e=>{const b=e.target.closest("[data-f]");if(b){orgFilter=b.dataset.f;draw()}};
+box.onclick=async e=>{const b=e.target.closest("[data-act]");if(!b)return;const o=all.find(x=>x.id===b.parentElement.dataset.id),act=b.dataset.act;
+if(act==="view")return viewOrg(o);if(act==="delete")return deleteOrg(o);
+if(act!=="active"&&b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap to confirm";return}
+b.disabled=true;try{await rpc("org_set_status",{p_id:o.id,p_status:act});toast(o.name+" is now "+act);render()}catch(x){toast(x.message);b.disabled=false}};
+draw()}
+function viewOrg(o){
+const rows=[["Type",kindName(o.kind)],["Status",o.status],["Registered",day(o.created_at)],["Activated",day(o.activated_at)],["Suspended",o.status==="suspended"?day(o.suspended_at):"—"],["Plan",o.plan],["Phone",o.phone||"—"],["Email",o.email||"—"],["Location",o.location||"—"],["Members",o.members]];
+showModal(o.name,`${rows.map(([k,v])=>`<p class="d-row"><span>${k}</span><b>${esc(v)}</b></p>`).join("")}<p class="d-row"><span>Administrator</span><b>${o.admins.map(a=>esc(a.name?a.name+" · "+a.email:a.email)).join("<br>")||"Not assigned"}</b></p><div class="modal-actions"><button type="button" class="btn outline" id="addAdmin">Create administrator</button><button type="button" class="btn solid" id="editOrg">Edit details</button></div>`);
+$("addAdmin").onclick=()=>openChair(o.id);$("editOrg").onclick=()=>openOrg(o)}
+function openOrg(o,kind){
+const v=o||{name:"",kind,plan:"Standard",phone:"",email:"",location:""};
+const opt=(list,cur)=>list.map(([k,l])=>`<option value="${esc(k)}"${k===cur?" selected":""}>${esc(l)}</option>`).join("");
+showModal(o?"Edit organization":"Register "+kindName(kind),`<div class="form-grid"><label>Name<input name="name" required value="${esc(v.name)}"></label><label>Type<select name="kind">${opt([["chama","Chama"],["sacco","Sacco"]],v.kind)}</select></label><label>Service plan<select name="plan">${opt(["Free trial","Standard","Premium"].map(p=>[p,p]),v.plan)}</select></label><label>Phone<input name="phone" type="tel" value="${esc(v.phone)}"></label><label>Email<input name="email" type="email" value="${esc(v.email)}"></label><label>Location<input name="location" value="${esc(v.location)}"></label></div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">${o?"Save changes":"Register"}</button></div>`);
+$("cancelForm").onclick=closeModal;
+$("recordForm").onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),b=e.target.querySelector(".solid");b.disabled=true;
+try{await rpc("org_save",{p_id:o?o.id:null,p_name:d.name,p_kind:d.kind,p_plan:d.plan,p_phone:d.phone,p_email:d.email,p_location:d.location});closeModal();render();toast(o?"Changes saved":"Registered. It is pending until you activate it.")}catch(x){toast(x.message);b.disabled=false}}}
+function deleteOrg(o){
+showModal("Delete "+o.name,`<p>This permanently removes the organization, its members, money records and administrator accounts. It cannot be undone.</p><label>Type <b>${esc(o.name)}</b> to confirm<input name="confirm" required autocomplete="off"></label><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn danger">Delete permanently</button></div>`);
+$("cancelForm").onclick=closeModal;
+$("recordForm").onsubmit=async e=>{e.preventDefault();try{await rpc("org_delete",{p_id:o.id,p_confirm:e.target.elements.confirm.value});closeModal();render();toast("Organization deleted")}catch(x){toast(x.message)}}}
+
 /* ---------- Super admin: chairman accounts ---------- */
 async function renderChairmen(el){
 el.innerHTML=`<div class="page-head"><div><h2>Chairman accounts</h2><p>Create and manage chairman sign-ins.</p></div><button class="btn solid" id="addChair">＋ Create chairman</button></div><div class="panel" id="chairList"><div class="empty">Loading…</div></div>`;
-$("addChair").onclick=openChair;
+$("addChair").onclick=()=>openChair();
 const box=$("chairList");
 try{const{chairmen}=await adminCall({action:"list"});
 box.innerHTML=chairmen.length?chairmen.map(c=>`<div class="chair-row"><div><b>${esc(c.name||c.email)}</b><small>${esc(c.email)} · ${c.pending?"Waiting for first sign-in":"Active"}</small></div><div class="head-actions"><button class="btn outline" data-act="reset" data-email="${esc(c.email)}">New temporary password</button><button class="btn danger" data-act="remove" data-email="${esc(c.email)}">Remove</button></div></div>`).join(""):'<div class="empty">No chairman account yet.</div>';
@@ -93,10 +136,13 @@ box.onclick=async e=>{const b=e.target.closest("[data-act]");if(!b)return;
 if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to confirm";return}
 b.disabled=true;try{const r=await adminCall({action:b.dataset.act,email:b.dataset.email});if(r.password)showTemp(r);else toast("Chairman removed");render()}catch(x){toast(x.message);b.disabled=false}}}
 catch(x){box.innerHTML=`<div class="empty">Could not load accounts: ${esc(x.message)}</div>`}}
-function openChair(){
-showModal("Create chairman",`<div class="form-grid"><label>Full name<input name="name" required></label><label>Email address<input name="email" type="email" required></label></div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Create account</button></div>`);
+async function openChair(orgId){
+let orgs;try{orgs=await rpc("org_list")}catch(x){return toast(x.message)}
+if(!orgs.length)return toast("Register a Chama or Sacco first.");
+showModal("Create chairman",`<div class="form-grid"><label>Organization<select name="org" required>${orgs.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join("")}</select></label><label>Full name<input name="name" required></label><label>Email address<input name="email" type="email" required></label></div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Create account</button></div>`);
 $("cancelForm").onclick=closeModal;
-$("recordForm").onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector(".solid");b.disabled=true;try{const r=await adminCall({action:"create",name:f.elements.name.value,email:f.elements.email.value});render();showTemp(r)}catch(x){toast(x.message);b.disabled=false}}}
+if(typeof orgId==="string")$("recordForm").elements.org.value=orgId;
+$("recordForm").onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector(".solid");b.disabled=true;try{const r=await adminCall({action:"create",name:f.elements.name.value,email:f.elements.email.value});try{await rpc("org_assign_admin",{p_email:r.email,p_org:f.elements.org.value})}catch(x){toast("Account made but not assigned: "+x.message)}render();showTemp(r)}catch(x){toast(x.message);b.disabled=false}}}
 function showTemp({email,password}){
 showModal("Temporary password",`<p>Give these to the chairman. The password is shown only now.</p><p>Email: <b>${esc(email)}</b></p><p>Temporary password: <b class="temp-pass">${esc(password)}</b></p><div class="modal-actions"><button type="button" class="btn outline" id="copyTemp">Copy</button><button type="button" class="btn solid" id="doneTemp">Done</button></div>`);
 $("copyTemp").onclick=()=>navigator.clipboard.writeText(`Email: ${email}\nTemporary password: ${password}`).then(()=>toast("Copied"),()=>toast("Could not copy. Write it down."));
@@ -114,6 +160,7 @@ if(boss&&active==="dashboard"){renderPlatform(el);return}
 if(active==="dashboard")el.innerHTML=`<div class="page-head"><div><h2>Good day 👋</h2><p>Here's the group's financial overview.</p></div><button class="btn solid" data-add="contributions">＋ Record contribution</button></div><div class="stats"><div class="stat"><small>Registered members</small><strong>${records.members.length}</strong></div><div class="stat"><small>Total contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans issued</small><strong>${money(sum(records.loans)+members().reduce((n,m)=>n+m.loan,0))}</strong></div><div class="stat"><small>Transactions</small><strong>${records.transactions.length+records.contributions.length}</strong></div></div><div class="panel"><h3>Recent contributions</h3>${table("contributions",records.contributions.slice(-5).reverse())}</div>`;
 else if(active==="members")renderMembers(el);
 else if(active==="chairmen")renderChairmen(el);
+else if(active==="orgs")renderOrgs(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
 else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
