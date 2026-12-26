@@ -1,0 +1,28 @@
+{
+  "appId": "org.sunrise360.superadmin",
+  "productName": "Chamas & Saccos Super Admin",
+  "artifactName": "Chamas-Saccos-Super-Admin-Setup-${version}.${ext}",
+  "extraMetadata": {
+    "name": "chamas-saccos-super-admin",
+    "productName": "Chamas & Saccos Super Admin"
+  },
+  "directories": {
+    "buildResources": "build",
+    "output": "dist"
+  },
+  "files": [
+    "www/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      "nsis"
+    ],
+    "icon": "build/superadmin-icon.png"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true
+  }
+}
