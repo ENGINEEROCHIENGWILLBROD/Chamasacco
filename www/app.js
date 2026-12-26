@@ -1,7 +1,7 @@
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -60,7 +60,7 @@ const max=Math.max(1,...d.monthly.map(m=>m.n));
 box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
 <div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Chama &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
 <div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
-function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin")}
+function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin")}
 function setOrg(me){const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
 function showLogin(){document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
@@ -90,7 +90,7 @@ b.disabled=true;try{const email=user.email;await adminCall({action:"set_password
 
 /* ---------- Super admin: Chamas & Saccos ---------- */
 let orgFilter="all",orgQuery="";
-async function rpc(name,args){const{data,error}=await sb.rpc(name,args);if(error)throw new Error(error.code==="PGRST202"?"Run the latest SQL file in Supabase first.":error.message);return data}
+async function rpc(name,args){const{data,error}=await sb.rpc(name,args);if(error)throw new Error(error.code==="PGRST202"?"This needs the next SQL batch in Supabase.":error.message);return data}
 const day=d=>d?new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"—";
 const kindName=k=>k==="sacco"?"Sacco":"Chama";
 const adminNames=o=>o.admins.map(a=>a.name||a.email).join(", ")||"Not assigned";
@@ -118,9 +118,9 @@ const rows=[["Type",kindName(o.kind)],["Status",o.status],["Registered",day(o.cr
 showModal(o.name,`${rows.map(([k,v])=>`<p class="d-row"><span>${k}</span><b>${esc(v)}</b></p>`).join("")}<p class="d-row"><span>Administrator</span><b>${o.admins.map(a=>esc(a.name?a.name+" · "+a.email:a.email)).join("<br>")||"Not assigned"}</b></p><div class="modal-actions"><button type="button" class="btn outline" id="addAdmin">Create administrator</button><button type="button" class="btn solid" id="editOrg">Edit details</button></div>`);
 $("addAdmin").onclick=()=>openChair(o.id);$("editOrg").onclick=()=>openOrg(o)}
 function openOrg(o,kind){
-const v=o||{name:"",kind,plan:"Standard",phone:"",email:"",location:""};
+const v=o||{name:"",kind,plan:"Free",phone:"",email:"",location:""};
 const opt=(list,cur)=>list.map(([k,l])=>`<option value="${esc(k)}"${k===cur?" selected":""}>${esc(l)}</option>`).join("");
-showModal(o?"Edit organization":"Register "+kindName(kind),`<div class="form-grid"><label>Name<input name="name" required value="${esc(v.name)}"></label><label>Type<select name="kind">${opt([["chama","Chama"],["sacco","Sacco"]],v.kind)}</select></label><label>Service plan<select name="plan">${opt(["Free trial","Standard","Premium"].map(p=>[p,p]),v.plan)}</select></label><label>Phone<input name="phone" type="tel" value="${esc(v.phone)}"></label><label>Email<input name="email" type="email" value="${esc(v.email)}"></label><label>Location<input name="location" value="${esc(v.location)}"></label></div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">${o?"Save changes":"Register"}</button></div>`);
+showModal(o?"Edit organization":"Register "+kindName(kind),`<div class="form-grid"><label>Name<input name="name" required value="${esc(v.name)}"></label><label>Type<select name="kind">${opt([["chama","Chama"],["sacco","Sacco"]],v.kind)}</select></label><label>Service plan<select name="plan">${opt([...new Set(["Free","Basic","Premium","Enterprise",v.plan])].map(p=>[p,p]),v.plan)}</select></label><label>Phone<input name="phone" type="tel" value="${esc(v.phone)}"></label><label>Email<input name="email" type="email" value="${esc(v.email)}"></label><label>Location<input name="location" value="${esc(v.location)}"></label></div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">${o?"Save changes":"Register"}</button></div>`);
 $("cancelForm").onclick=closeModal;
 $("recordForm").onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),b=e.target.querySelector(".solid");b.disabled=true;
 try{await rpc("org_save",{p_id:o?o.id:null,p_name:d.name,p_kind:d.kind,p_plan:d.plan,p_phone:d.phone,p_email:d.email,p_location:d.location});closeModal();render();toast(o?"Changes saved":"Registered. It is pending until you activate it.")}catch(x){toast(x.message);b.disabled=false}}}
@@ -128,6 +128,36 @@ function deleteOrg(o){
 showModal("Delete "+o.name,`<p>This permanently removes the organization, its members, money records and administrator accounts. It cannot be undone.</p><label>Type <b>${esc(o.name)}</b> to confirm<input name="confirm" required autocomplete="off"></label><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn danger">Delete permanently</button></div>`);
 $("cancelForm").onclick=closeModal;
 $("recordForm").onsubmit=async e=>{e.preventDefault();try{await rpc("org_delete",{p_id:o.id,p_confirm:e.target.elements.confirm.value});closeModal();render();toast("Organization deleted")}catch(x){toast(x.message)}}}
+
+/* ---------- Super admin: subscriptions & plans ---------- */
+const kes=n=>"KES "+Number(n||0).toLocaleString("en-KE");
+const isExpired=o=>!!o.sub_expiry&&o.sub_expiry<new Date().toLocaleDateString("en-CA");
+const opts=(list,cur)=>list.map(v=>`<option${v===cur?" selected":""}>${esc(v)}</option>`).join("");
+async function renderSubs(el){
+el.innerHTML=`<div class="page-head"><div><h2>Subscriptions &amp; Plans</h2><p>Plans, renewals and payments</p></div><div class="head-actions"><button class="btn solid" id="newPlan">＋ Create plan</button><button class="btn outline" id="stopExpired">Suspend expired</button></div></div><div id="subs"><div class="panel">Loading…</div></div>`;
+const box=$("subs");let d;
+try{d=await rpc("sub_overview")}catch(x){box.innerHTML=`<div class="panel">${esc(x.message)}</div>`;return}
+if(!box.isConnected)return;
+const expired=d.orgs.filter(isExpired).length;
+box.innerHTML=`<div class="stats">${d.plans.map(p=>`<div class="stat"><small>${esc(p.name)}</small><strong>${kes(p.price)}</strong><small>${p.days?p.days+" days":"No expiry"} · ${d.orgs.filter(o=>o.plan===p.name).length} organization(s)</small><button class="btn outline" data-plan="${esc(p.id)}">Edit</button></div>`).join("")}</div>
+<div class="panel org-panel"><h3>Subscriptions</h3><p class="p-none">${expired} expired</p><div class="table-wrap"><table class="org-table"><thead><tr><th>Organization</th><th>Plan</th><th>Start</th><th>Expiry</th><th>Billing</th><th>Status</th><th>Actions</th></tr></thead><tbody>${d.orgs.map(o=>`<tr><td><b>${esc(o.name)}</b></td><td>${esc(o.plan)}</td><td>${day(o.sub_start)}</td><td>${day(o.sub_expiry)}${isExpired(o)?' <span class="badge s-deactivated">Expired</span>':""}</td><td>${esc(o.billing)}</td><td><span class="badge s-${o.status}">${o.status}</span></td><td><div class="acts" data-id="${esc(o.id)}"><button class="btn outline" data-act="manage">Manage</button><button class="btn outline" data-act="renew">Renew</button></div></td></tr>`).join("")}</tbody></table></div></div>
+<div class="panel org-panel"><h3>Payment records</h3>${d.payments.length?`<div class="table-wrap"><table class="org-table"><thead><tr><th>Date</th><th>Organization</th><th>Plan</th><th>Amount</th><th>Method</th><th>Reference</th></tr></thead><tbody>${d.payments.map(p=>`<tr><td>${day(p.paid_at)}</td><td>${esc(p.name)}</td><td>${esc(p.plan)}</td><td>${kes(p.amount)}</td><td>${esc(p.method)}</td><td>${esc(p.reference||"—")}</td></tr>`).join("")}</tbody></table></div>`:'<p class="p-none">No payments recorded yet.</p>'}</div>`;
+$("newPlan").onclick=()=>openPlan();
+$("stopExpired").onclick=async e=>{const b=e.target;if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap to confirm";return}try{const n=await rpc("sub_suspend_expired");toast(n+" organization(s) suspended");render()}catch(x){toast(x.message)}};
+box.onclick=e=>{const p=e.target.closest("[data-plan]");if(p)return openPlan(d.plans.find(x=>x.id===p.dataset.plan));
+const b=e.target.closest("[data-act]");if(!b)return;const o=d.orgs.find(x=>x.id===b.parentElement.dataset.id);b.dataset.act==="manage"?openSub(o,d.plans):openRenew(o,d.plans)}}
+function subForm(title,fields,label,save){
+showModal(title,`<div class="form-grid">${fields}</div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">${label}</button></div>`);
+$("cancelForm").onclick=closeModal;
+$("recordForm").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector(".solid");b.disabled=true;try{await save(Object.fromEntries(new FormData(e.target)));closeModal();render();toast("Saved")}catch(x){toast(x.message);b.disabled=false}}}
+function openPlan(p){const v=p||{name:"",price:0,days:30};
+subForm(p?"Edit plan":"Create plan",`<label>Plan name<input name="name" required value="${esc(v.name)}"></label><label>Price (KES)<input name="price" type="number" min="0" step="any" required value="${esc(v.price)}"></label><label>Duration in days (0 = no expiry)<input name="days" type="number" min="0" step="1" required value="${esc(v.days)}"></label>`,"Save plan",f=>rpc("plan_save",{p_id:p?p.id:null,p_name:f.name,p_price:Number(f.price),p_days:Number(f.days)}))}
+function openSub(o,plans){
+subForm("Subscription · "+o.name,`<label>Plan<select name="plan">${opts(plans.map(p=>p.name),o.plan)}</select></label><label>Start date<input name="start" type="date" value="${esc(o.sub_start||"")}"></label><label>Expiry date (blank = from plan duration)<input name="expiry" type="date" value="${esc(o.sub_expiry||"")}"></label><label>Billing status<select name="billing">${opts(["paid","unpaid","overdue","waived"],o.billing)}</select></label>`,"Save",f=>rpc("sub_assign",{p_org:o.id,p_plan:f.plan,p_start:f.start||null,p_expiry:f.expiry||null,p_billing:f.billing}));
+const form=$("recordForm");form.elements.plan.onchange=()=>{form.elements.expiry.value=""}}
+function openRenew(o,plans){const p=plans.find(x=>x.name===o.plan);
+if(!p||!p.days)return toast("This plan does not expire. Use Manage to assign another plan.");
+subForm("Renew · "+o.name,`<label>Amount received (KES, 0 = free renewal)<input name="amount" type="number" min="0" step="any" required value="${esc(p.price)}"></label><label>Payment method<select name="method">${opts(["M-Pesa","Bank","Cash","Other"])}</select></label><label>Reference / transaction code<input name="reference"></label>`,"Renew for "+p.days+" days",f=>rpc("sub_renew",{p_org:o.id,p_amount:Number(f.amount),p_method:f.method,p_reference:f.reference}))}
 
 /* ---------- Super admin: chairman accounts ---------- */
 let clientQuery="";
@@ -188,6 +218,7 @@ if(active==="dashboard")el.innerHTML=`<div class="page-head"><div><h2>Good day �
 else if(active==="members")renderMembers(el);
 else if(active==="chairmen")renderChairmen(el);
 else if(active==="orgs")renderOrgs(el);
+else if(active==="subs")renderSubs(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
 else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
