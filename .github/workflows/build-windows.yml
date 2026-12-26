@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths: ['electron/**', 'build/**', 'package.json', '.github/workflows/build-windows.yml']
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -25,3 +27,8 @@ jobs:
         with:
           name: Sunrise-360-Group-Windows-Installer
           path: dist/*.exe
+      - name: Publish the .exe on the Releases page
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "chama-${{ github.run_number }}-${{ github.run_attempt }}" dist/*.exe --title "Chama Sacco Windows installer ${{ github.run_number }}" --notes "Download the .exe below and run it."
