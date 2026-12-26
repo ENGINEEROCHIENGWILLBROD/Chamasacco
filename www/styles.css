@@ -66,3 +66,6 @@ select{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:1
 .stat .btn{margin-top:10px}.superadmin .stat small{display:block}
 .meter{height:7px;border-radius:6px;background:#33415555;margin:6px 0;overflow:hidden}.meter i{display:block;height:100%}#usage>.panel+.stats,#usage>.stats+.panel{margin-top:15px}
 .superadmin .panel input:not([type=checkbox]){background:#070d1c;color:#eef2ff}.panel form .btn{margin-top:10px}.org-table input[type=checkbox]{width:20px;height:20px;margin:0}.qr{width:180px;height:180px;background:#fff;padding:8px;border-radius:10px}#secData>.panel{margin-top:15px}
+textarea{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;margin-top:7px;font:inherit;background:#fff;color:var(--ink)}.superadmin .panel textarea,.superadmin .panel select{background:#070d1c;color:#eef2ff}
+label.check{display:flex;align-items:center;gap:8px;margin:8px 0}label.check input{width:18px;height:18px;margin:0}
+#noticeArea{position:relative;z-index:1;padding:12px 18px 0}.notice{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;background:#fff7e0;border:1px solid #f3c969;border-radius:14px;padding:12px 16px;margin-bottom:8px;color:#1f2937}.notice b,.notice small{display:block}.notice p{margin:4px 0 0;white-space:pre-wrap}

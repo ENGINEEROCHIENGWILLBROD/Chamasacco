@@ -1,7 +1,7 @@
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",security:"Security & Access",logs:"Activity Logs",usage:"Usage & Monitoring",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",security:"Security & Access",logs:"Activity Logs",notices:"Notifications",usage:"Usage & Monitoring",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -67,9 +67,9 @@ const max=Math.max(1,...d.monthly.map(m=>m.n));
 box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
 <div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Chama &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
 <div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
-function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin");$("navLogs").classList.toggle("hidden",r!=="super_admin")}
+function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin");$("navLogs").classList.toggle("hidden",r!=="super_admin");$("navNotices").classList.toggle("hidden",r!=="super_admin")}
 function setOrg(me){const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
-function showLogin(){document.getElementById("mfaForm").classList.add("hidden");document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
+function showLogin(){document.getElementById("noticeArea")?.remove();document.getElementById("mfaForm").classList.add("hidden");document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
 const aal=(await sb.auth.mfa?.getAuthenticatorAssuranceLevel())?.data;
 if(aal&&aal.nextLevel==="aal2"&&aal.currentLevel!=="aal2"){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("mfaForm").classList.remove("hidden");return}
@@ -88,7 +88,7 @@ if(me.suspended){toast("Your account is suspended. Contact the super admin.");aw
 if(me.temp_expired){toast("Your temporary password has expired. Ask the super admin for a new one.");await sb.auth.signOut();showLogin();return}
 if(me.must_change_password){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("newPassForm").classList.remove("hidden");return}
 if(me.role==="chairman"&&me.profile_done===false){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("profileForm").classList.remove("hidden");$("profName").value=me.full_name||"";$("profPhone").value=me.phone||"";return}
-$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");setRole(me.role);setOrg(me);await showApp()}
+$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");setRole(me.role);setOrg(me);await showApp();showNotices(me.role)}
 $("profileForm").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;try{await rpc("complete_profile",{p_name:$("profName").value,p_phone:$("profPhone").value});toast("Account setup complete");await enter()}catch(x){toast(x.message)}b.disabled=false};
 async function adminCall(body){
 const{data,error}=await sb.functions.invoke("admin-users",{body});
@@ -261,6 +261,48 @@ $("logFilters").onchange=e=>{const k=e.target.dataset.key;if(k){logFilter[k]=e.t
 $("clearLogs").onclick=()=>{Object.keys(logFilter).forEach(k=>logFilter[k]="");load()};
 load()}
 
+/* ---------- Messages shown to client administrators ---------- */
+async function showNotices(role){
+document.getElementById("noticeArea")?.remove();if(role!=="chairman"||!user)return;
+const{data,error}=await sb.rpc("my_notices");if(error||!data?.length||!user)return;
+const key="sunrise360_read_"+user.id;let read=[];try{read=JSON.parse(localStorage.getItem(key)||"[]")}catch{}
+const list=data.filter(n=>!read.includes(n.id));if(!list.length)return;
+const area=document.createElement("div");area.id="noticeArea";
+area.innerHTML=list.map(n=>`<div class="notice"><div><small>${esc(n.kind)} · ${day(n.created_at)}</small><b>${esc(n.title)}</b><p>${esc(n.body)}</p></div><button class="btn outline" data-read="${esc(n.id)}">Mark as read</button></div>`).join("");
+area.onclick=e=>{const b=e.target.closest("[data-read]");if(!b)return;read.push(b.dataset.read);try{localStorage.setItem(key,JSON.stringify(read.slice(-100)))}catch{}b.parentElement.remove()};
+$("content").before(area)}
+
+/* ---------- Super admin: notifications ---------- */
+const noticeKinds={"Announcement":["",""],"System update":["System update","A new version of the app is available. Open the app and tap Update now."],"Maintenance":["Scheduled maintenance","The system will be under maintenance on [date] from [time] to [time]. Please save your work before then."],"Subscription reminder":["Your subscription is expiring","Your subscription is about to expire. Please renew it to keep using the system."],"Account activation":["Your account is active","Your account has been activated. Open the Chamas & Saccos app and sign in."],"Password reset":["Your password was reset","Your password has been reset. You will receive a temporary password separately."]};
+async function renderNotices(el){
+el.innerHTML=`<div class="page-head"><div><h2>Notifications &amp; Communication</h2><p>Messages to Chama and Sacco administrators</p></div></div><div id="noticeBox"><div class="panel">Loading…</div></div>`;
+const box=$("noticeBox");let d;
+try{d=await rpc("notice_overview")}catch(x){box.innerHTML=`<div class="panel">${esc(x.message)}</div>`;return}
+if(!box.isConnected)return;
+const soon=new Date(Date.now()+14*864e5).toLocaleDateString("en-CA"),expiring=d.orgs.filter(o=>o.sub_expiry&&o.sub_expiry<=soon);
+const names=ids=>ids?ids.map(i=>d.orgs.find(o=>o.id===i)?.name||"Deleted").join(", "):"All organizations";
+box.innerHTML=`<div class="p-grid"><div class="panel"><h3>New message</h3><form id="noticeForm"><label>Type<select name="kind">${Object.keys(noticeKinds).map(k=>`<option>${k}</option>`).join("")}</select></label><label>Title<input name="title" required maxlength="100"></label><label>Message<textarea name="body" rows="5" required maxlength="1000"></textarea></label><label>Show in app until (optional)<input name="until" type="date"></label><label class="check"><input type="checkbox" name="all" checked> All organizations</label><div id="pickOrgs" class="hidden">${d.orgs.map(o=>`<label class="check"><input type="checkbox" name="org" value="${esc(o.id)}"> ${esc(o.name)}</label>`).join("")}</div><button class="btn solid">Send notification</button></form></div>
+<div class="panel"><h3>Subscriptions expiring</h3><p class="p-none">Expired or ending within 14 days</p>${expiring.length?expiring.map(o=>`<div class="p-row"><span><b>${esc(o.name)}</b><small>${day(o.sub_expiry)}</small></span><button class="btn outline" data-remind="${esc(o.id)}">Remind</button></div>`).join(""):'<p class="p-none">None</p>'}</div></div>
+<div class="panel org-panel"><h3>Sent messages</h3>${d.notices.length?d.notices.map(n=>`<div class="p-row"><span><b>${esc(n.title)}</b><small>${esc(n.kind)} · ${day(n.created_at)} · ${esc(names(n.org_ids))}</small></span><button class="btn danger" data-del="${esc(n.id)}">Delete</button></div>`).join(""):'<p class="p-none">Nothing sent yet.</p>'}</div>`;
+const form=$("noticeForm"),f=form.elements;
+f.kind.onchange=()=>{const[t,b]=noticeKinds[f.kind.value];f.title.value=t;f.body.value=b};
+f.all.onchange=()=>$("pickOrgs").classList.toggle("hidden",f.all.checked);
+form.onsubmit=async e=>{e.preventDefault();const ids=[...form.querySelectorAll("[name=org]:checked")].map(x=>x.value);
+if(!f.all.checked&&!ids.length)return toast("Choose at least one organization.");
+const msg={title:f.title.value,body:f.body.value},btn=form.querySelector(".solid");btn.disabled=true;
+try{await rpc("notice_send",{p_kind:f.kind.value,p_title:msg.title,p_body:msg.body,p_orgs:f.all.checked?null:ids,p_until:f.until.value||null});render();deliver(msg,d.orgs.filter(o=>f.all.checked||ids.includes(o.id)))}catch(x){toast(x.message);btn.disabled=false}};
+box.onclick=async e=>{const r=e.target.closest("[data-remind]"),x=e.target.closest("[data-del]");
+if(r){const o=d.orgs.find(o=>o.id===r.dataset.remind),msg={title:"Your subscription is expiring",body:`The subscription for ${o.name} ${isExpired(o)?"expired":"expires"} on ${day(o.sub_expiry)}. Please renew it to keep using the system.`};
+try{await rpc("notice_send",{p_kind:"Subscription reminder",p_title:msg.title,p_body:msg.body,p_orgs:[o.id],p_until:null});render();deliver(msg,[o])}catch(err){toast(err.message)}}
+if(x){if(x.dataset.sure!=="1"){x.dataset.sure="1";x.textContent="Tap to confirm";return}try{await rpc("notice_delete",{p_id:x.dataset.del});render()}catch(err){toast(err.message)}}}}
+function deliver({title,body},orgs){
+const people=orgs.flatMap(o=>o.admins);if(!people.length)return toast("Saved in the app. No administrator to email.");
+const text=title+"\n\n"+body,intl=p=>{const d=String(p||"").replace(/\D/g,"");return d.startsWith("0")?"254"+d.slice(1):d};
+showModal("Sent in the app",`<p>You can also send it by email or WhatsApp.</p><button type="button" class="btn outline full" id="mailAll">Email ${people.length} administrator(s)</button>${people.filter(p=>p.phone).map(p=>`<button type="button" class="btn outline full" data-wa="${esc(intl(p.phone))}">WhatsApp ${esc(p.name||p.email)}</button>`).join("")}<div class="modal-actions"><button type="button" class="btn solid" id="doneSend">Done</button></div>`);
+$("mailAll").onclick=()=>{location.href=`mailto:?bcc=${people.map(p=>encodeURIComponent(p.email)).join(",")}&subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`};
+document.querySelectorAll("[data-wa]").forEach(b=>b.onclick=()=>{location.href=`whatsapp://send?phone=${b.dataset.wa}&text=${encodeURIComponent(text)}`});
+$("doneSend").onclick=closeModal}
+
 /* ---------- Super admin: chairman accounts ---------- */
 let clientQuery="";
 const when=d=>d?new Date(d).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"Never";
@@ -324,6 +366,7 @@ else if(active==="subs")renderSubs(el);
 else if(active==="usage")renderUsage(el);
 else if(active==="security")renderSecurity(el);
 else if(active==="logs")renderLogs(el);
+else if(active==="notices")renderNotices(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
 else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
