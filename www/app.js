@@ -1,7 +1,7 @@
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",security:"Security & Access",logs:"Activity Logs",notices:"Notifications",support:"Support",usage:"Usage & Monitoring",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",security:"Security & Access",logs:"Activity Logs",notices:"Notifications",support:"Support",profile:"My Profile",usage:"Usage & Monitoring",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -70,7 +70,7 @@ const max=Math.max(1,...d.monthly.map(m=>m.n));
 box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
 <div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Chama &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
 <div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
-function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin");$("navLogs").classList.toggle("hidden",r!=="super_admin");$("navNotices").classList.toggle("hidden",r!=="super_admin")}
+function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin");$("navLogs").classList.toggle("hidden",r!=="super_admin");$("navNotices").classList.toggle("hidden",r!=="super_admin");$("navProfile").classList.toggle("hidden",r!=="super_admin")}
 function setOrg(me){const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
 function showLogin(){document.getElementById("noticeArea")?.remove();document.getElementById("mfaForm").classList.add("hidden");document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
@@ -213,17 +213,29 @@ $("mfaForm").onsubmit=async e=>{e.preventDefault();try{const f=await totpFactor(
 /* ---------- Super admin: security & access ---------- */
 const device=a=>{a=a||"";const os=/Android/.test(a)?"Android":/iPhone|iPad/.test(a)?"iOS":/Windows/.test(a)?"Windows":/Mac/.test(a)?"Mac":/Linux/.test(a)?"Linux":"Unknown device";return os+" · "+(/Electron/.test(a)?"Desktop app":/; wv\)/.test(a)?"Android app":/Edg/.test(a)?"Edge":/Chrome/.test(a)?"Chrome":/Firefox/.test(a)?"Firefox":/Safari/.test(a)?"Safari":"App")};
 async function renderSecurity(el){
-el.innerHTML=`<div class="page-head"><div><h2>Security &amp; Access</h2><p>Your account and platform protection</p></div></div>
+el.innerHTML=`<div class="page-head"><div><h2>Security &amp; Access</h2><p>Platform protection</p></div></div><div id="secData"><div class="panel org-panel">Loading…</div></div>`;
+drawSecurity()}
+
+/* ---------- Super admin: my profile ---------- */
+async function renderProfile(el){
+el.innerHTML=`<div class="page-head"><div><h2>My Profile</h2><p>Your personal control area</p></div><button class="btn danger" id="profileOut">Sign out</button></div>
 <div class="p-grid three"><div class="panel"><h3>Super Admin profile</h3><p class="p-none">${esc(user.email)}</p><form id="profileEdit"><label>Full name<input name="name" required></label><label>Phone<input name="phone" type="tel" required></label><button class="btn solid">Save profile</button></form></div>
 <div class="panel"><h3>Change password</h3><form id="passEdit"><label>Current password<input name="old" type="password" autocomplete="current-password" required></label><label>New password<input name="pass" type="password" minlength="8" autocomplete="new-password" required></label><label>Confirm new password<input name="again" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn solid">Change password</button></form></div>
-<div class="panel"><h3>Two-factor authentication</h3><div id="mfaBox">Loading…</div></div></div><div id="secData"><div class="panel org-panel">Loading…</div></div>`;
+<div class="panel"><h3>Two-factor authentication</h3><div id="mfaBox">Loading…</div></div></div><div id="mine"><div class="panel org-panel">Loading…</div></div>`;
+$("profileOut").onclick=()=>$("logoutBtn").click();
 sb.rpc("my_access").then(({data})=>{const f=$("profileEdit");if(f&&data?.[0]){f.elements.name.value=data[0].full_name||"";f.elements.phone.value=data[0].phone||""}});
 $("profileEdit").onsubmit=async e=>{e.preventDefault();const f=e.target.elements;try{await rpc("complete_profile",{p_name:f.name.value,p_phone:f.phone.value});toast("Profile saved")}catch(x){toast(x.message)}};
 $("passEdit").onsubmit=async e=>{e.preventDefault();const form=e.target,f=form.elements;if(f.pass.value!==f.again.value)return toast("The two passwords do not match.");const weak=passwordProblem(f.pass.value);if(weak)return toast(weak);
 try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");const check=createClient(supabaseConfig.url,supabaseConfig.anonKey,{auth:{persistSession:false,autoRefreshToken:false,storageKey:"password-check"}});
 const old=await check.auth.signInWithPassword({email:user.email,password:f.old.value});if(old.error)throw new Error("Current password is wrong");await check.auth.signOut({scope:"local"});
 const{error}=await sb.auth.updateUser({password:f.pass.value});if(error)throw error;form.reset();toast("Password changed")}catch(x){toast(x.message)}};
-drawMfa();drawSecurity()}
+drawMfa();drawMine()}
+async function drawMine(){const box=$("mine");if(!box)return;let sec,logins,acts;
+try{[sec,logins,acts]=await Promise.all([rpc("security_overview"),rpc("client_logins",{p_email:user.email}),rpc("activity_log",{p_org:"",p_user:user.email.toLowerCase(),p_action:"",p_from:null,p_to:null})])}catch(x){box.innerHTML=`<div class="panel org-panel">${esc(x.message)}</div>`;return}
+const table=(title,head,rows)=>`<div class="panel org-panel"><h3>${title}</h3>${rows.length?`<div class="table-wrap"><table class="org-table"><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:'<p class="p-none">Nothing yet.</p>'}</div>`;
+const own=sec.sessions.filter(s=>s.email?.toLowerCase()===user.email.toLowerCase());
+box.innerHTML=table("My login sessions",["Device","IP address","Last active",""],own.map(s=>[esc(device(s.agent)),esc(s.ip||"—"),when(s.seen),s.id===sec.current?"This device":`<button class="btn danger" data-end="${esc(s.id)}">End session</button>`]))+table("My sign-ins",["Device","Time"],logins.map(x=>[esc(x.device),when(x.at)]))+table("My activity history",["Time","Action","Target"],acts.rows.map(r=>[when(r.at),esc(r.action),esc(r.target)]));
+box.onclick=async e=>{const b=e.target.closest("[data-end]");if(!b)return;try{await rpc("end_session",{p_id:b.dataset.end});toast("Session ended");drawMine()}catch(x){toast(x.message)}}}
 async function drawMfa(){const box=$("mfaBox");if(!box)return;
 try{const f=await totpFactor();
 if(f){box.innerHTML='<p><span class="badge s-active">On</span></p><p class="p-none">A code is required at each sign-in.</p><button class="btn danger" id="mfaOff">Turn off</button>';
@@ -234,8 +246,8 @@ const{data,error}=await sb.auth.mfa.enroll({factorType:"totp",friendlyName:"Supe
 box.innerHTML=`<p class="p-none">Scan this in your authenticator app, or type the key.</p><img class="qr" alt="QR code" src="${esc(data.totp.qr_code)}"><p class="temp-pass">${esc(data.totp.secret)}</p><form id="mfaSetup"><label>6-digit code<input name="code" inputmode="numeric" maxlength="6" required></label><button class="btn solid">Confirm</button></form>`;
 $("mfaSetup").onsubmit=async e=>{e.preventDefault();const r=await sb.auth.mfa.challengeAndVerify({factorId:data.id,code:e.target.elements.code.value.trim()});if(r.error)return toast(r.error.message);toast("Two-factor is on");drawMfa()}}catch(x){toast(x.message)}}}}
 catch(x){box.textContent=x.message}}
-async function drawSecurity(){const box=$("secData");if(!box)return;let d,mine;
-try{d=await rpc("security_overview");mine=await rpc("client_logins",{p_email:user.email})}catch(x){box.innerHTML=`<div class="panel org-panel">${esc(x.message)}</div>`;return}
+async function drawSecurity(){const box=$("secData");if(!box)return;let d;
+try{d=await rpc("security_overview")}catch(x){box.innerHTML=`<div class="panel org-panel">${esc(x.message)}</div>`;return}
 const table=(title,head,rows,extra)=>`<div class="panel org-panel"><h3>${title}</h3>${extra||""}${rows.length?`<div class="table-wrap"><table class="org-table"><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:'<p class="p-none">Nothing to show.</p>'}</div>`;
 const alerts=[...d.failed.filter(f=>f.n>=5).map(f=>`${f.n} failed sign-ins for ${f.email} in 24 hours`),...Object.entries(d.sessions.reduce((m,s)=>(m[s.email]=(m[s.email]||0)+1,m),{})).filter(([,n])=>n>3).map(([e,n])=>`${e} has ${n} active sessions`)];
 const sections=["members","contributions","loans","transactions"];
@@ -243,7 +255,6 @@ box.innerHTML=`<div class="panel org-panel"><h3>Emergency lockdown</h3><p class=
 <div class="panel org-panel"><h3>Suspicious activity</h3>${alerts.length?alerts.map(a=>`<div class="p-row"><span><i class="dot bad"></i>${esc(a)}</span></div>`).join(""):'<div class="p-row"><span><i class="dot ok"></i>No alerts</span></div>'}<p class="p-none">To block an account, use Suspend or Revoke in Client accounts.</p><button class="btn outline" id="goClients">Open account access control</button></div>
 ${table("Active sessions & devices",["Account","Device","IP address","Last active",""],d.sessions.map(s=>[esc(s.email),esc(device(s.agent)),esc(s.ip||"—"),when(s.seen),s.id===d.current?"This device":`<button class="btn danger" data-end="${esc(s.id)}">End session</button>`]))}
 ${table("Failed sign-in attempts (24 hours)",["Account","Attempts","Last"],d.failed.map(f=>[esc(f.email),f.n,when(f.last)]))}
-${table("My login history",["Device","Time"],mine.map(x=>[esc(x.device),when(x.at)]))}
 ${table("Role permissions (may edit)",["Role",...sections],["Secretary","Treasurer"].map(r=>[r,...sections.map(s=>`<input type="checkbox" data-role="${r}" data-section="${s}"${d.permissions.find(p=>p.role===r&&p.section===s)?.can_edit!==false?" checked":""}>`)]),'<p class="p-none">The Chairman always has full access.</p>')}
 ${table("Security audit log",["Time","By","Action","Target"],d.audit.map(a=>[when(a.at),esc(a.actor),esc(a.action),esc(a.target)]))}`;
 $("goClients").onclick=()=>document.querySelector('[data-page="chairmen"]').click();
@@ -432,6 +443,7 @@ else if(active==="security")renderSecurity(el);
 else if(active==="logs")renderLogs(el);
 else if(active==="notices")renderNotices(el);
 else if(active==="support")renderSupport(el);
+else if(active==="profile")renderProfile(el);
 else if(active==="settings"&&boss)renderConfig(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
