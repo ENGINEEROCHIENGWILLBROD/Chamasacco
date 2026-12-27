@@ -1,4 +1,4 @@
-import{showMember,hideMember,loanRequests,paymentRequests,announcementAdmin,meetingAdmin,requestAdmin}from"./member.js";
+import{showMember,hideMember,loanRequests,paymentRequests,announcementAdmin,meetingAdmin,requestAdmin,memberRegister,loginId}from"./member.js";
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -30,7 +30,7 @@ try{const r=await fetch(input,init);addUsage(1,r.ok?0:1);return r}catch(e){addUs
 async function flushUsage(){if(!sb||!user||demo)return;try{const[r,f]=JSON.parse(localStorage.getItem(usageKey)||"[0,0]");if(!r)return;const{error}=await sb.rpc("log_usage",{p_requests:r,p_failed:f});if(!error)addUsage(-r,-f)}catch{}}
 async function initSupabase(){const{url,anonKey}=supabaseConfig;if(!url||url.startsWith("PASTE_")||anonKey.startsWith("PASTE_"))return;try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");sb=createClient(url,anonKey,{global:{fetch:trackedFetch}});setInterval(flushUsage,60000);sb.auth.onAuthStateChange((_event,session)=>setTimeout(()=>{if(demo)return;const u=session?.user||null;if(u){if(user?.id!==u.id){user=u;enter().catch(err=>{console.error(err);user=null;toast("Could not open the app: "+err.message)})}}else showLogin()},0))}catch(e){console.error(e);toast("Could not reach Supabase. Check internet, or use the demo preview.")}}initSupabase();
 
-$("loginForm").onsubmit=async e=>{e.preventDefault();if(!sb)return toast("Supabase is not connected. Add Supabase settings, or use the demo preview.");demo=false;try{const{error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){if(/invalid login/i.test(error.message))sb.rpc("log_failed_login",{p_email:$("email").value}).then(()=>{},()=>{});throw error}sb.rpc("record_login",{p_device:/Electron/.test(navigator.userAgent)?"Windows app":/Android/.test(navigator.userAgent)?"Android":"Web browser"}).then(()=>{},()=>{})}catch(x){toast(x.message)}};
+$("loginForm").onsubmit=async e=>{e.preventDefault();if(!sb)return toast("Supabase is not connected. Add Supabase settings, or use the demo preview.");demo=false;try{const{error}=await sb.auth.signInWithPassword({email:loginId($("email").value),password:$("password").value});if(error){if(/invalid login/i.test(error.message))sb.rpc("log_failed_login",{p_email:$("email").value}).then(()=>{},()=>{});throw error}sb.rpc("record_login",{p_device:/Electron/.test(navigator.userAgent)?"Windows app":/Android/.test(navigator.userAgent)?"Android":"Web browser"}).then(()=>{},()=>{})}catch(x){toast(x.message)}};
 $("demoBtn").onclick=()=>{localStorage.setItem("sunrise360_wasDemo","1");demo=true;user={email:"Demo administrator"};showApp()};
 $("logoutBtn").onclick=async()=>{localStorage.removeItem("sunrise360_wasDemo");if(sb&&!demo)await sb.auth.signOut();demo=false;showLogin()};
 $("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
@@ -521,6 +521,7 @@ else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 
 if(active==="loans"&&sb&&!demo&&!boss)loanRequests(sb,el,toast);
 if(active==="transactions"&&sb&&!demo&&!boss)paymentRequests(sb,el,toast);
 if(active==="dashboard"&&sb&&!demo&&!boss){announcementAdmin(sb,el,toast);meetingAdmin(sb,el,toast);requestAdmin(sb,el,toast)}
+if(active==="register"&&sb&&!demo&&boss)memberRegister(sb,el);
 el.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openForm(b.dataset.add));if($("exportCsv"))$("exportCsv").onclick=exportCsv;if($("checkUpdate"))$("checkUpdate").onclick=async()=>{toast("Checking for updates…");const r=window.sunriseCheckUpdate?await window.sunriseCheckUpdate():"unavailable";toast(r==="available"?"Update available — tap Update now at the bottom":r==="latest"?"You are on the latest version":"Updates work in the installed app or the web address, not in this preview.")}}
 
 /* ---------- Members page ---------- */

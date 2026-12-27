@@ -84,6 +84,20 @@ const{data,error}=await sb.from("member_requests").select("*,members(name,phone)
 if(error||!box.isConnected)return;
 box.innerHTML=`<div class="panel"><h3>Member requests</h3>${data.map(r=>`<form class="form-grid" data-id="${r.id}"><p><b>${esc(r.members?.name)}</b> ${esc(r.members?.phone)} · ${topics[r.kind]}<br>${esc(r.message)}</p><label>Reply<textarea name="reply" maxlength="1000" required></textarea></label><button class="btn solid">Reply and close</button></form>`).join("")||"<p>No open requests.</p>"}</div>`;
 box.querySelectorAll("form").forEach(f=>f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;const r=await sb.from("member_requests").update({reply:new FormData(f).get("reply"),status:"closed"}).eq("id",f.dataset.id);if(r.error){b.disabled=false;return toast(r.error.message)}toast("Reply sent");box.remove();requestAdmin(sb,el,toast)})}
+export const loginId=v=>{const t=v.trim(),m=t.replace(/[\s+-]/g,"").match(/^(?:254|0)?([17]\d{8})$/);return m?"254"+m[1]+"@member.sunrise360developmentgroup.co.ke":t};
+export async function memberRegister(sb,el){const box=document.createElement("div");el.appendChild(box);
+const{data,error}=await sb.rpc("org_list");if(error||!box.isConnected)return;
+box.innerHTML=`<div class="panel"><h3>Add member</h3><form class="form-grid"><label>Chama<select name="org_id" required><option value="">Select</option>${data.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join("")}</select></label><label>Full name<input name="name" required></label><label>ID number<input name="id_number" inputmode="numeric" required></label><label>Mobile number<input name="phone" type="tel" required></label><label>Area<input name="area" required></label><label>Email (optional)<input name="email" type="email"></label><label class="check"><input type="checkbox" name="reset"> Reset password if this member already has a login</label><button class="btn solid">Save</button></form><p role="status" style="font-size:1.1em"></p></div>`;
+const f=box.querySelector("form"),out=box.querySelector("[role=status]");
+f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;out.textContent="Saving…";
+const{data:r,error}=await sb.functions.invoke("member-accounts",{body:Object.fromEntries(new FormData(f))});b.disabled=false;
+if(error){let m=error.message;try{m=(await error.context.json()).error||m}catch{}out.textContent=m;return}
+f.reset();out.innerHTML=`${r.reset?"Password reset.":"Member saved."}<br>Login: <b>${esc(r.login)}</b><br>Temporary password: <b>${esc(r.password)}</b><br><small>Copy it now; it is not shown again.</small>`}}
+function firstPassword(sb){hideMember();document.getElementById("authView").classList.add("hidden");
+const el=document.createElement("main");el.id="memberView";el.style.cssText="max-width:420px;margin:0 auto;padding:16px";
+el.innerHTML=`<div class="panel"><h3>Create your permanent password</h3><form class="form-grid"><label>New password<input name="a" type="password" minlength="8" autocomplete="new-password" required></label><label>Repeat password<input name="b" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn solid">Save password</button></form><p role="status"></p></div>`;
+document.body.appendChild(el);
+el.querySelector("form").onsubmit=async e=>{e.preventDefault();const v=new FormData(e.target),out=el.querySelector("[role=status]");if(v.get("a")!==v.get("b"))return out.textContent="The passwords do not match.";const{error}=await sb.auth.updateUser({password:v.get("a"),data:{temp:false}});if(error)return out.textContent=error.message;location.reload()}}
 function savingsView(s){return`<div class="stat"><small>Total savings to date</small><strong>${kes(s.total)}</strong><small>Deductions: ${kes(s.deductions)}</small></div>
 <p><button class="btn solid" id="statement">Download statement</button></p>
 ${panel("Missed or short contributions",missed(s).map(x=>row(MON[x.i]+" "+s.year,s.expected?"Expected "+kes(s.expected):"Nothing recorded",kes(x.v))),"None.")}
@@ -93,6 +107,8 @@ ${panel("Contribution history",s.history.map(a=>row(day(a.date),"Contribution"+n
 export async function showMember(sb){
 const{data:d,error}=await sb.rpc("member_dashboard");
 if(error||!d)return false;
+const{data:{user:au}}=await sb.auth.getUser();
+if(au?.user_metadata?.temp){firstPassword(sb);return true}
 const{data:s}=await sb.rpc("member_savings");
 if(s)d.savings=s.total;
 const{data:l}=await sb.rpc("member_loans");
