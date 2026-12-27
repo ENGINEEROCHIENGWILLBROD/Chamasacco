@@ -1,5 +1,6 @@
 import{announcementAdmin,meetingAdmin,requestAdmin}from"./member.js";
 import{minutesPanel}from"./minutes.js";
+import{reportsPanel}from"./reports.js";
 import{attendancePanel}from"./attendance.js";
 import{electionsPanel}from"./elections.js";
 import{eventsPanel,auditPanel}from"./events.js";
@@ -43,7 +44,7 @@ if(page==="news"){el.innerHTML="<h2>Announcements</h2>";return announcementAdmin
 if(page==="requests"){el.innerHTML="<h2>Member Requests</h2>";return requestAdmin(sb,el,toast,await who())}
 el.innerHTML="<p>Loading…</p>";
 const list=await members(sb);
-if(page==="reports"){el.innerHTML=`<h2>Reports</h2><div class="panel"><h3>Membership register</h3><p>${list.length} members, personal details only.</p><button class="btn solid">Download for Excel (CSV)</button></div>`;el.querySelector("button").onclick=()=>csv("membership-register.csv",list);return}
+if(page==="reports"){el.innerHTML=`<h2>Reports</h2><div class="panel"><h3>Membership register</h3><p>${list.length} members, personal details only.</p><button class="btn solid">Download for Excel (CSV)</button></div>`;el.querySelector("button").onclick=()=>csv("membership-register.csv",list);reportsPanel(sb,el,toast,list,null);return}
 if(page==="members"){el.innerHTML=`<h2>Members</h2><div class="panel"><input type="search" placeholder="Search name, phone or ID"> <button class="btn solid" data-new>Add member</button></div><div data-form></div><div class="panel" data-list></div>`;
 const box=el.querySelector("[data-list]"),slot=el.querySelector("[data-form]");
 const draw=(t="")=>{box.innerHTML=list.filter(m=>[m.member_no,m.name,m.phone,m.id_number].join(" ").toLowerCase().includes(t.toLowerCase())).map(m=>`<div class="p-row"><span><b>${m.member_no?m.member_no+". ":""}${esc(m.name)}</b><small>${STATUS[m.status]||""} · ${esc(m.phone)} · Registered ${day(m.created_at)}</small></span><button class="btn outline" data-id="${esc(m.id)}">Edit</button></div>`).join("")||"<p>No members found.</p>"};
