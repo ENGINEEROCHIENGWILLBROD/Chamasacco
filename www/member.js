@@ -1,3 +1,4 @@
+import{supabaseConfig}from"./supabase-config.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const kes=v=>"KES "+Number(v||0).toLocaleString("en-KE");
 const day=d=>new Date(d+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
@@ -87,12 +88,17 @@ box.querySelectorAll("form").forEach(f=>f.onsubmit=async e=>{e.preventDefault();
 export const loginId=v=>{const t=v.trim(),m=t.replace(/[\s+-]/g,"").match(/^(?:254|0)?([17]\d{8})$/);return m?"254"+m[1]+"@member.sunrise360developmentgroup.co.ke":t};
 export async function memberRegister(sb,el){const box=document.createElement("div");el.appendChild(box);
 const{data,error}=await sb.rpc("org_list");if(error||!box.isConnected)return;
-box.innerHTML=`<div class="panel"><h3>Add member</h3><form class="form-grid"><label>Chama<select name="org_id" required><option value="">Select</option>${data.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join("")}</select></label><label>Full name<input name="name" required></label><label>ID number<input name="id_number" inputmode="numeric" required></label><label>Mobile number<input name="phone" type="tel" required></label><label>Area<input name="area" required></label><label>Email (optional)<input name="email" type="email"></label><label class="check"><input type="checkbox" name="reset"> Reset password if this member already has a login</label><button class="btn solid">Save</button></form><p role="status" style="font-size:1.1em"></p></div>`;
+box.innerHTML=`<div class="panel"><h3>Add member</h3><form class="form-grid"><label>Group<select name="org_id" required><option value="">Select</option>${data.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join("")}</select></label><label>Full name<input name="name" required></label><label>ID number<input name="id_number" inputmode="numeric" required></label><label>Mobile number<input name="phone" type="tel" required></label><label>Area<input name="area" required></label><label>Email (optional)<input name="email" type="email"></label><label class="check"><input type="checkbox" name="reset"> Reset password if this member already has a login</label><button class="btn solid">Save</button></form><p role="status" style="font-size:1.1em"></p></div>`;
 const f=box.querySelector("form"),out=box.querySelector("[role=status]");
 f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;out.textContent="Saving…";
-let res;try{res=await Promise.race([sb.functions.invoke("member-accounts",{body:Object.fromEntries(new FormData(f))}),new Promise((_,no)=>setTimeout(()=>no(new Error("No reply after 30 seconds. The member may already be saved, so check before trying again. If so, tick Reset password to get a new temporary password.")),30000))])}catch(x){console.error("member-accounts",x);b.disabled=false;out.textContent=x.message;return}
-const{data:r,error}=res;b.disabled=false;
-if(error){let m=error.message;try{m=(await error.context.json()).error||m}catch{}out.textContent=m;return}
+/* Send directly, without the Supabase library, which may be what never answers */
+let r;try{const ref=new URL(supabaseConfig.url).hostname.split(".")[0],token=JSON.parse(localStorage.getItem("sb-"+ref+"-auth-token")||"null")?.access_token;
+if(!token)throw new Error("Please sign out, sign in and try again.");
+const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),30000);
+try{const h=await fetch(supabaseConfig.url+"/functions/v1/member-accounts",{method:"POST",signal:stop.signal,headers:{"Content-Type":"application/json",apikey:supabaseConfig.anonKey,Authorization:"Bearer "+token},body:JSON.stringify(Object.fromEntries(new FormData(f)))});
+r=await h.json();if(!h.ok)throw new Error(r.error||r.message||"Error "+h.status)}finally{clearTimeout(timer)}}
+catch(x){console.error("member-accounts",x);b.disabled=false;out.textContent=x.name==="AbortError"?"No reply after 30 seconds. The member may already be saved.":x.message;return}
+b.disabled=false;
 f.reset();out.innerHTML=`${r.reset?"Password reset.":"Member saved."}<br>Login: <b>${esc(r.login)}</b><br>Temporary password: <b>${esc(r.password)}</b><br><small>Copy it now; it is not shown again.</small>`}}
 function firstPassword(sb){hideMember();document.getElementById("authView").classList.add("hidden");
 const el=document.createElement("main");el.id="memberView";el.style.cssText="max-width:420px;margin:0 auto;padding:16px";
