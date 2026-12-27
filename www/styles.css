@@ -76,3 +76,16 @@ label.check{display:flex;align-items:center;gap:8px;margin:8px 0}label.check inp
 .superadmin .logout{display:flex;align-items:center;gap:15px;justify-content:flex-start;color:#991b1b;border:0;border-top:1px solid #eef0f3;border-radius:0;background:transparent;padding:16px 10px;margin-top:14px!important;flex-shrink:0;box-shadow:none}
 .sync-note{position:relative;z-index:1;margin:12px 18px 0;padding:10px 14px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:13px}.lh-name em.hidden{display:none}
 #blockScreen{position:fixed;inset:0;z-index:1000;background:#0b3d91;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;overflow-y:auto}#blockScreen .block-sign{font-size:110px;line-height:1}#blockScreen h1{color:#fff;font-size:34px;margin:0;letter-spacing:1px}#blockScreen p{margin:0;max-width:420px}#blockScreen .block-ask{font-size:19px;font-weight:700;margin-top:8px}#blockScreen a{color:#fff;font-size:18px;font-weight:700;text-decoration:none;border:2px solid #ffffff88;border-radius:12px;padding:12px 18px;width:min(320px,100%)}#blockScreen button{margin-top:14px;background:#fff;color:#0b3d91;border:0;border-radius:12px;padding:12px 26px;font-weight:800}
+
+/* Admin screens for groups other than Sunrise 360: green layout */
+.otherorg .sidebar{background:#08522f}
+.otherorg .sidebar .nav-item{color:#fff}
+.otherorg .sidebar .nav-item.active{background:#eef7f1;color:#08522f}
+.otherorg .page-head{background:#08522f;color:#fff;padding:18px;border-radius:14px;border-bottom:4px solid #e3b62f}
+.otherorg .page-head h2,.otherorg .page-head p{color:#fff}
+.otherorg .page-head .btn{background:#fff;color:#08522f}
+.otherorg .stats .stat{background:#08522f;color:#fff}
+.otherorg .stats .stat *{color:inherit}
+.otherorg .stats .stat:nth-child(2){background:#e3b62f;color:#2b2200}
+.otherorg .stats .stat:nth-child(4){background:#b33626}
+.otherorg .btn.solid{background:#08522f}
