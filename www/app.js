@@ -261,6 +261,11 @@ el.innerHTML=`<div class="page-head"><div><h2>Security &amp; Access</h2><p>Platf
 drawSecurity()}
 
 /* ---------- Super admin: my profile ---------- */
+function wirePassword(form){
+form.onsubmit=async e=>{e.preventDefault();const form=e.target,f=form.elements;if(f.pass.value!==f.again.value)return toast("The two passwords do not match.");const weak=passwordProblem(f.pass.value);if(weak)return toast(weak);
+try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");const check=createClient(supabaseConfig.url,supabaseConfig.anonKey,{auth:{persistSession:false,autoRefreshToken:false,storageKey:"password-check"}});
+const old=await check.auth.signInWithPassword({email:user.email,password:f.old.value});if(old.error)throw new Error("Current password is wrong");await check.auth.signOut({scope:"local"});
+const{error}=await sb.auth.updateUser({password:f.pass.value});if(error)throw error;form.reset();toast("Password changed")}catch(x){toast(x.message)}};}
 async function renderProfile(el){
 el.innerHTML=`<div class="page-head"><div><h2>My Profile</h2><p>Your personal control area</p></div><button class="btn danger" id="profileOut">Sign out</button></div>
 <div class="p-grid three"><div class="panel"><h3>Super Admin profile</h3><p class="p-none">${esc(user.email)}</p><form id="profileEdit"><label>Full name<input name="name" required></label><label>Phone<input name="phone" type="tel" required></label><button class="btn solid">Save profile</button></form></div>
@@ -269,10 +274,7 @@ el.innerHTML=`<div class="page-head"><div><h2>My Profile</h2><p>Your personal co
 $("profileOut").onclick=()=>$("logoutBtn").click();
 sb.rpc("my_access").then(({data})=>{const f=$("profileEdit");if(f&&data?.[0]){f.elements.name.value=data[0].full_name||"";f.elements.phone.value=data[0].phone||""}});
 $("profileEdit").onsubmit=async e=>{e.preventDefault();const f=e.target.elements;try{await rpc("complete_profile",{p_name:f.name.value,p_phone:f.phone.value});toast("Profile saved")}catch(x){toast(x.message)}};
-$("passEdit").onsubmit=async e=>{e.preventDefault();const form=e.target,f=form.elements;if(f.pass.value!==f.again.value)return toast("The two passwords do not match.");const weak=passwordProblem(f.pass.value);if(weak)return toast(weak);
-try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");const check=createClient(supabaseConfig.url,supabaseConfig.anonKey,{auth:{persistSession:false,autoRefreshToken:false,storageKey:"password-check"}});
-const old=await check.auth.signInWithPassword({email:user.email,password:f.old.value});if(old.error)throw new Error("Current password is wrong");await check.auth.signOut({scope:"local"});
-const{error}=await sb.auth.updateUser({password:f.pass.value});if(error)throw error;form.reset();toast("Password changed")}catch(x){toast(x.message)}};
+wirePassword($("passEdit"));
 drawMfa();drawMine()}
 async function drawMine(){const box=$("mine");if(!box)return;let sec,logins,acts;
 try{[sec,logins,acts]=await Promise.all([rpc("security_overview"),rpc("client_logins",{p_email:user.email}),rpc("activity_log",{p_org:"",p_user:user.email.toLowerCase(),p_action:"",p_from:null,p_to:null})])}catch(x){box.innerHTML=`<div class="panel org-panel">${esc(x.message)}</div>`;return}
@@ -512,7 +514,7 @@ async function dbRun(query){const{data,error}=await query.select().single();if(e
 function table(k,a){if(!a.length)return'<div class="empty">No records yet. Add the first record.</div>';let cols=["date","member","amount","note"];return`<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${a.map(r=>`<tr>${cols.map(c=>`<td>${c==="amount"?money(r[c]):esc(r[c]??"—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
 
 function render(){let el=$("pageContent");$("pageTitle").textContent=pages[active];const boss=window.SUNRISE_ROLE==="super_admin";el.classList.toggle("home",active==="dashboard"&&!boss);
-if(/^secretary$/i.test(window.SUNRISE_ROLE||"")){$("pageTitle").textContent="Secretary Portal";secretaryRender({sb,toast,render,hostId:"pageContent",name:window.SUNRISE_NAME||user?.email||"Secretary"});return}
+if(/^secretary$/i.test(window.SUNRISE_ROLE||"")){$("pageTitle").textContent="Secretary Portal";secretaryRender({sb,toast,render,wirePassword,email:user?.email,hostId:"pageContent",name:window.SUNRISE_NAME||user?.email||"Secretary"});return}
 if(boss&&active==="dashboard"){renderPlatform(el);return}
 if(active==="dashboard")el.innerHTML=`<div class="page-head"><div><h2>Good day 👋</h2><p>Here's the group's financial overview.</p></div><button class="btn solid" data-add="contributions">＋ Record contribution</button></div><div class="stats"><div class="stat"><small>Registered members</small><strong>${records.members.length}</strong></div><div class="stat"><small>Total contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans issued</small><strong>${money(sum(records.loans)+members().reduce((n,m)=>n+m.loan,0))}</strong></div><div class="stat"><small>Transactions</small><strong>${records.transactions.length+records.contributions.length}</strong></div></div><div class="panel"><h3>Recent contributions</h3>${table("contributions",records.contributions.slice(-5).reverse())}</div>`;
 else if(active==="members")renderMembers(el);
