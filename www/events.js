@@ -1,6 +1,6 @@
 /* Events and audit log. mode: "secretary" edits, "chairman" and "member" read. */
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const AREA={members:"Member",minutes:"Minutes",records:"Document or letter",events:"Event"};
+const AREA={members:"Member",minutes:"Minutes",records:"Document or letter",events:"Event",elections:"Election"};
 
 export async function eventsPanel(sb,el,toast,mode){
 const box=document.createElement("div");el.appendChild(box);
