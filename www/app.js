@@ -1,3 +1,4 @@
+import{showMember,hideMember}from"./member.js";
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -89,7 +90,7 @@ box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.to
 <div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
 function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navSms").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin");$("navLogs").classList.toggle("hidden",r!=="super_admin");$("navNotices").classList.toggle("hidden",r!=="super_admin");$("navProfile").classList.toggle("hidden",r!=="super_admin");$("navRegister").classList.toggle("hidden",r!=="super_admin");arrangeMenu(r==="super_admin")}
 function setOrg(me){const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
-function showLogin(){stopSync();document.getElementById("noticeArea")?.remove();document.getElementById("mfaForm").classList.add("hidden");document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
+function showLogin(){hideMember();stopSync();document.getElementById("noticeArea")?.remove();document.getElementById("mfaForm").classList.add("hidden");document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
 const aal=(await sb.auth.mfa?.getAuthenticatorAssuranceLevel())?.data;
 if(aal&&aal.nextLevel==="aal2"&&aal.currentLevel!=="aal2"){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("mfaForm").classList.remove("hidden");return}
@@ -99,7 +100,7 @@ const{data,error}=await sb.rpc("my_access");
 if(user?.id!==id)return;
 let me=data?.[0];
 if(error){const c=localStorage.getItem(key);me={role:c,must_change_password:false};if(error.code==="PGRST202")toast("Super admin setup is not finished. Run superadmin.sql in Supabase.")}
-else if(!me){toast("This account has no access. Contact the super admin.");await sb.auth.signOut();return}
+else if(!me){if(!SUPERAPP&&await showMember(sb))return;toast("This account has no access. Contact the super admin.");await sb.auth.signOut();return}
 else localStorage.setItem(key,me.role);
 if(SUPERAPP&&me.role!=="super_admin"){toast("This app is for the super admin only.");await sb.auth.signOut();showLogin();return}
 if(me.role==="chairman"&&me.org_status!==undefined&&me.org_status!=="active"){toast(me.org_status?"Your organization is "+me.org_status+". Contact the super admin.":"No organization is assigned to you. Contact the super admin.");await sb.auth.signOut();showLogin();return}
