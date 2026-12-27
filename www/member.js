@@ -46,6 +46,18 @@ box.innerHTML=`<div class="panel"><h3>Payments to confirm</h3>${data.length?data
 const call=async(n,a)=>{const{error}=await sb.rpc(n,a);toast(error?error.message:"Saved");return!error};
 box.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{b.disabled=true;if(await call("decide_payment",{p_id:b.dataset.id,p_status:b.dataset.d}))location.reload();else b.disabled=false});
 box.querySelector("[data-save]").onclick=()=>call("set_pay_instructions",{p_text:box.querySelector("textarea").value})}
+const kinds={announcement:"Chairman's announcement",meeting:"Meeting",agm:"AGM",deadline:"Contribution deadline",update:"Group update",emergency:"Emergency"};
+const notice=a=>`<div class="panel"${a.kind==="emergency"?' style="border:2px solid #c62828"':""}><small>${kinds[a.kind]} · ${a.event_date?day(a.event_date):"posted "+day(a.created_at.slice(0,10))}</small><h3>${esc(a.title)}</h3><p style="white-space:pre-wrap">${esc(a.body)}</p></div>`;
+function newsView(list){const today=new Date().toLocaleDateString("en-CA"),up=list.filter(a=>a.event_date>=today).sort((a,b)=>a.event_date.localeCompare(b.event_date)),rest=list.filter(a=>!up.includes(a));
+return`${up.length?"<h3>Upcoming</h3>"+up.map(notice).join(""):""}<h3>Announcements</h3>${rest.length?rest.map(notice).join(""):"<p>Nothing posted.</p>"}`}
+export async function announcementAdmin(sb,el,toast){const box=document.createElement("div");el.appendChild(box);
+const{data,error}=await sb.from("announcements").select("*").order("created_at",{ascending:false}).limit(20);
+if(error||!box.isConnected)return;
+box.innerHTML=`<div class="panel"><h3>Post to members</h3><form class="form-grid"><label>Type<select name="kind">${Object.entries(kinds).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label><label>Title<input name="title" maxlength="120" required></label><label>Event or deadline date (optional)<input name="event_date" type="date"></label><label>Message<textarea name="body" rows="3" maxlength="2000"></textarea></label><button class="btn solid">Post</button></form></div>
+<div class="panel"><h3>Posted</h3>${data.length?data.map(a=>row(esc(a.title),kinds[a.kind],`<button class="btn outline" data-del="${a.id}">Delete</button>`)).join(""):"<p>Nothing yet.</p>"}</div>`;
+const refresh=()=>{box.remove();announcementAdmin(sb,el,toast)};
+box.querySelector("form").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;const d=Object.fromEntries(new FormData(e.target));d.event_date=d.event_date||null;const r=await sb.from("announcements").insert(d);if(r.error){b.disabled=false;return toast(r.error.message)}toast("Posted");refresh()};
+box.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await sb.from("announcements").delete().eq("id",b.dataset.del);if(r.error)return toast(r.error.message);refresh()})}
 function savingsView(s){return`<div class="stat"><small>Total savings to date</small><strong>${kes(s.total)}</strong><small>Deductions: ${kes(s.deductions)}</small></div>
 <p><button class="btn solid" id="statement">Download statement</button></p>
 ${panel("Missed or short contributions",missed(s).map(x=>row(MON[x.i]+" "+s.year,s.expected?"Expected "+kes(s.expected):"Nothing recorded",kes(x.v))),"None.")}
@@ -59,6 +71,7 @@ const{data:s}=await sb.rpc("member_savings");
 if(s)d.savings=s.total;
 const{data:l}=await sb.rpc("member_loans");
 const{data:p}=await sb.rpc("member_payment_info");
+const{data:n}=await sb.rpc("member_announcements");
 hideMember();
 document.getElementById("authView").classList.add("hidden");
 document.getElementById("appView").classList.add("hidden");
@@ -66,13 +79,13 @@ const card=(label,value,note="")=>`<div class="stat"><small>${label}</small><str
 const el=document.createElement("main");el.id="memberView";
 el.style.cssText="max-width:720px;margin:0 auto;padding:16px";
 el.innerHTML=`<div class="page-head"><div><h2>Welcome, ${esc(d.name)}</h2><p>${esc(d.chama)}</p></div><button class="btn outline" id="memberOut">Sign out</button></div>
-<p><button class="btn outline" data-tab="home">Dashboard</button> <button class="btn outline" data-tab="save">My Savings</button> <button class="btn outline" data-tab="loan">My Loans</button> <button class="btn outline" data-tab="pay">Payments</button></p><div id="tabHome"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px">
+<p><button class="btn outline" data-tab="home">Dashboard</button> <button class="btn outline" data-tab="save">My Savings</button> <button class="btn outline" data-tab="loan">My Loans</button> <button class="btn outline" data-tab="pay">Payments</button> <button class="btn outline" data-tab="news">Announcements</button></p>${(n||[]).filter(a=>a.kind==="emergency").slice(0,1).map(notice).join("")}<div id="tabHome"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px">
 ${card("Total savings",kes(d.savings),"After deductions")}${card("Total contributions",kes(d.contributions))}${card("Outstanding loan",kes(d.loan))}
 ${card("Next contribution due",d.due_date?day(d.due_date):"Not set",d.due_amount?kes(d.due_amount):"")}</div>
-<div class="panel"><h3>Recent account activity</h3>${d.activity.length?d.activity.map(a=>`<div class="p-row"><span><b>${esc(a.type)}</b><small>${day(a.date)}${a.note?" · "+esc(a.note):""}</small></span><b>${kes(a.amount)}</b></div>`).join(""):"<p>No activity yet.</p>"}</div></div><div id="tabSave" hidden>${s?savingsView(s):"<p>Savings are not available yet.</p>"}</div><div id="tabLoan" hidden>${l?loansView(l):"<p>Loans are not available yet.</p>"}</div><div id="tabPay" hidden>${p?payView(p):"<p>Payments are not available yet.</p>"}</div>`;
+<div class="panel"><h3>Recent account activity</h3>${d.activity.length?d.activity.map(a=>`<div class="p-row"><span><b>${esc(a.type)}</b><small>${day(a.date)}${a.note?" · "+esc(a.note):""}</small></span><b>${kes(a.amount)}</b></div>`).join(""):"<p>No activity yet.</p>"}</div></div><div id="tabSave" hidden>${s?savingsView(s):"<p>Savings are not available yet.</p>"}</div><div id="tabLoan" hidden>${l?loansView(l):"<p>Loans are not available yet.</p>"}</div><div id="tabPay" hidden>${p?payView(p):"<p>Payments are not available yet.</p>"}</div><div id="tabNews" hidden>${n?newsView(n):"<p>Announcements are not available yet.</p>"}</div>`;
 document.body.appendChild(el);
 el.querySelector("#memberOut").onclick=async()=>{await sb.auth.signOut();location.reload()};
-el.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{el.querySelector("#tabHome").hidden=b.dataset.tab!=="home";el.querySelector("#tabSave").hidden=b.dataset.tab!=="save";el.querySelector("#tabLoan").hidden=b.dataset.tab!=="loan";el.querySelector("#tabPay").hidden=b.dataset.tab!=="pay"});
+el.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{el.querySelector("#tabHome").hidden=b.dataset.tab!=="home";el.querySelector("#tabSave").hidden=b.dataset.tab!=="save";el.querySelector("#tabLoan").hidden=b.dataset.tab!=="loan";el.querySelector("#tabPay").hidden=b.dataset.tab!=="pay";el.querySelector("#tabNews").hidden=b.dataset.tab!=="news"});
 if(p){const send=f=>f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;const v=new FormData(f);const{error}=await sb.rpc("member_submit_payment",{p_purpose:v.get("purpose")||"issue",p_amount:Number(v.get("amount")),p_code:v.get("code")||"",p_date:v.get("date"),p_note:v.get("note")||""});if(!error)return location.reload();el.querySelector("#payMsg").textContent=error.message;b.disabled=false};send(el.querySelector("#payForm"));send(el.querySelector("#issueForm"))}
 if(l){el.querySelector("#loanStatement").onclick=()=>loanStatement(l);const f=el.querySelector("#loanForm");if(f)f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;const v=new FormData(f);const{error}=await sb.rpc("member_apply_loan",{p_amount:Number(v.get("amount")),p_months:Number(v.get("months")),p_purpose:v.get("purpose")});if(!error)return location.reload();el.querySelector("#loanMsg").textContent=error.message;b.disabled=false}}
 if(s)el.querySelector("#statement").onclick=()=>statement(s);
