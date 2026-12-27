@@ -1,7 +1,7 @@
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",security:"Security & Access",logs:"Activity Logs",notices:"Notifications",support:"Support",profile:"My Profile",register:"Client Registration",usage:"Usage & Monitoring",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",sms:"SMS Credits",security:"Security & Access",logs:"Activity Logs",notices:"Notifications",support:"Support",profile:"My Profile",register:"Client Registration",usage:"Usage & Monitoring",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -45,14 +45,14 @@ let config={};
 /* Super admin menu: order, labels and icons */
 const icons={dashboard:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
 orgs:'<path d="M4 21V4h9v17M13 10h7v11M2 21h20M7 8h3M7 12h3M7 16h3"/>',register:'<circle cx="10" cy="7" r="4"/><path d="M3 21a7 7 0 0 1 11-5.7M19 14v6M16 17h6"/>',
-chairmen:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 15a7 7 0 0 1 4 6"/>',subs:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M16 15h2"/>',
+sms:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',chairmen:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 15a7 7 0 0 1 4 6"/>',subs:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M16 15h2"/>',
 usage:'<path d="M3 21h18M5 17v-3M10 17v-6M15 17v-4M19 17v-8M4 11l6-5 5 3 6-6"/>',security:'<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>',
 logs:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9zM9 11h6M9 15h6"/>',notices:'<path d="M6 16V10a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>',
 support:'<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H5a1 1 0 0 1-1-1zM20 14h-3v5h2a1 1 0 0 0 1-1zM17 19c0 2-2 2-4 2"/>',
 settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/><circle cx="12" cy="12" r="7"/>',
 profile:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3.500"/><path d="M6 19a7 7 0 0 1 12 0"/>',out:'<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>'};
 const svg=k=>`<svg class="nav-ico" viewBox="0 0 24 24">${icons[k]}</svg>`;
-const superMenu=[["dashboard","Dashboard"],["orgs","Chamas & Saccos"],["register","Client Registration"],["chairmen","Client Accounts"],["subs","Subscriptions & Plans"],["usage","Platform Monitoring"],["security","Security & Access Control"],["logs","Activity & Audit Logs"],["notices","Notifications"],["support","Support Center"],["settings","System Configuration"],["profile","Super Admin Profile"]];
+const superMenu=[["dashboard","Dashboard"],["orgs","Chamas & Saccos"],["register","Client Registration"],["chairmen","Client Accounts"],["subs","Subscriptions & Plans"],["sms","SMS Credits"],["usage","Platform Monitoring"],["security","Security & Access Control"],["logs","Activity & Audit Logs"],["notices","Notifications"],["support","Support Center"],["settings","System Configuration"],["profile","Super Admin Profile"]];
 let plainMenu;
 function arrangeMenu(boss){const nav=$("mainNav"),out=$("logoutBtn");
 if(!plainMenu)plainMenu={items:[...nav.children].map(b=>[b,b.innerHTML]),out:out.innerHTML,titles:{...pages}};
@@ -87,7 +87,7 @@ const max=Math.max(1,...d.monthly.map(m=>m.n));
 box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
 <div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Chama &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
 <div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
-function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin");$("navLogs").classList.toggle("hidden",r!=="super_admin");$("navNotices").classList.toggle("hidden",r!=="super_admin");$("navProfile").classList.toggle("hidden",r!=="super_admin");$("navRegister").classList.toggle("hidden",r!=="super_admin");arrangeMenu(r==="super_admin")}
+function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navSms").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin");$("navLogs").classList.toggle("hidden",r!=="super_admin");$("navNotices").classList.toggle("hidden",r!=="super_admin");$("navProfile").classList.toggle("hidden",r!=="super_admin");$("navRegister").classList.toggle("hidden",r!=="super_admin");arrangeMenu(r==="super_admin")}
 function setOrg(me){const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
 function showLogin(){stopSync();document.getElementById("noticeArea")?.remove();document.getElementById("mfaForm").classList.add("hidden");document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 async function enter(){
@@ -169,6 +169,18 @@ $("recordForm").onsubmit=async e=>{e.preventDefault();try{await rpc("org_delete"
 const kes=n=>"KES "+Number(n||0).toLocaleString("en-KE");
 const isExpired=o=>!!o.sub_expiry&&o.sub_expiry<new Date().toLocaleDateString("en-CA");
 const opts=(list,cur)=>list.map(v=>`<option${v===cur?" selected":""}>${esc(v)}</option>`).join("");
+async function renderSms(el){
+el.innerHTML=`<div class="page-head"><div><h2>SMS Credits</h2><p>Top up each chama. One text uses 2 credits.</p></div><button class="btn outline" id="smsRefresh">Refresh</button></div><div id="smsBox"><div class="panel">Loading…</div></div>`;
+const box=$("smsBox");let d;
+try{d=await rpc("sms_overview")}catch(x){box.innerHTML=`<div class="panel">${esc(x.message)}</div>`;return}
+if(!box.isConnected)return;
+box.innerHTML=`<div class="panel org-panel"><h3>Chamas</h3><div class="table-wrap"><table class="org-table"><thead><tr><th>Organization</th><th>Status</th><th>Credits</th><th>Texts sent</th><th>Waiting</th><th>Actions</th></tr></thead><tbody>${d.orgs.map(o=>`<tr><td><b>${esc(o.name)}</b></td><td><span class="badge s-${o.status}">${o.status}</span></td><td><b>${o.credits}</b>${o.credits<10?' <span class="badge s-deactivated">Low</span>':""}</td><td>${o.sent}</td><td>${o.queued}</td><td><button class="btn solid" data-topup="${esc(o.id)}">Add credits</button></td></tr>`).join("")}</tbody></table></div></div>
+<div class="panel org-panel"><h3>Recent top ups</h3>${d.ledger.length?`<div class="table-wrap"><table class="org-table"><thead><tr><th>Date</th><th>Organization</th><th>Credits</th><th>Note</th></tr></thead><tbody>${d.ledger.map(r=>`<tr><td>${esc(new Date(r.at).toLocaleString())}</td><td>${esc(r.name)}</td><td>${r.change>0?"+":""}${r.change}</td><td>${esc(r.note||r.reason)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="p-none">No top ups yet.</p>'}</div>`;
+$("smsRefresh").onclick=()=>renderSms(el);
+box.onclick=e=>{const b=e.target.closest("[data-topup]");if(!b)return;const o=d.orgs.find(x=>x.id===b.dataset.topup);if(!o)return;
+showModal("Add SMS credits: "+o.name,`<div class="form-grid"><label>Credits to add<input name="credits" type="number" min="1" step="1" required></label><label>Note, for example: paid 100 KES by M-Pesa<input name="note"></label></div><p class="p-none">Current balance: ${o.credits}. One text uses 2 credits.</p><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Add credits</button></div>`);
+$("cancelForm").onclick=closeModal;
+$("recordForm").onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target)),btn=ev.target.querySelector(".solid");btn.disabled=true;try{await rpc("sms_topup",{p_org:o.id,p_credits:parseInt(f.credits,10),p_note:f.note||""});closeModal();toast("Credits added");renderSms(el)}catch(x){toast(x.message);btn.disabled=false}}}}
 async function renderSubs(el){
 el.innerHTML=`<div class="page-head"><div><h2>Subscriptions &amp; Plans</h2><p>Plans, renewals and payments</p></div><div class="head-actions"><button class="btn solid" id="newPlan">＋ Create plan</button><button class="btn outline" id="stopExpired">Suspend expired</button></div></div><div id="subs"><div class="panel">Loading…</div></div>`;
 const box=$("subs");let d;
@@ -493,6 +505,7 @@ else if(active==="members")renderMembers(el);
 else if(active==="chairmen")renderChairmen(el);
 else if(active==="orgs")renderOrgs(el);
 else if(active==="subs")renderSubs(el);
+else if(active==="sms")renderSms(el);
 else if(active==="usage")renderUsage(el);
 else if(active==="security")renderSecurity(el);
 else if(active==="logs")renderLogs(el);
