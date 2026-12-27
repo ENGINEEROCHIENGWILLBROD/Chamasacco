@@ -1,6 +1,7 @@
 import{showMember,hideMember,loanRequests,paymentRequests,announcementAdmin,meetingAdmin,requestAdmin,memberRegister,loginId}from"./member.js";
 import{supabaseConfig}from"./supabase-config.js";
 import{minutesPanel}from"./minutes.js";
+import{eventsPanel,auditPanel}from"./events.js";
 import{recordsPanel}from"./records.js";
 import{secretaryOn,secretaryOff,secretaryRender}from"./secretary.js";
 const $=id=>document.getElementById(id);
@@ -531,7 +532,7 @@ else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financi
 else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
 if(active==="loans"&&sb&&!demo&&!boss)loanRequests(sb,el,toast);
 if(active==="transactions"&&sb&&!demo&&!boss)paymentRequests(sb,el,toast);
-if(active==="dashboard"&&sb&&!demo&&!boss){announcementAdmin(sb,el,toast);meetingAdmin(sb,el,toast);requestAdmin(sb,el,toast);if(window.SUNRISE_ROLE==="chairman"){minutesPanel(sb,el,toast,"chairman");recordsPanel(sb,el,toast,"documents",false);recordsPanel(sb,el,toast,"letters",false)}}
+if(active==="dashboard"&&sb&&!demo&&!boss){announcementAdmin(sb,el,toast);meetingAdmin(sb,el,toast);requestAdmin(sb,el,toast);if(window.SUNRISE_ROLE==="chairman"){minutesPanel(sb,el,toast,"chairman");recordsPanel(sb,el,toast,"documents",false);recordsPanel(sb,el,toast,"letters",false);eventsPanel(sb,el,toast,"chairman");auditPanel(sb,el)}}
 if(active==="register"&&sb&&!demo&&boss)memberRegister(sb,el);
 el.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openForm(b.dataset.add));if($("exportCsv"))$("exportCsv").onclick=exportCsv;if($("checkUpdate"))$("checkUpdate").onclick=async()=>{toast("Checking for updates…");const r=window.sunriseCheckUpdate?await window.sunriseCheckUpdate():"unavailable";toast(r==="available"?"Update available — tap Update now at the bottom":r==="latest"?"You are on the latest version":"Updates work in the installed app or the web address, not in this preview.")}}
 

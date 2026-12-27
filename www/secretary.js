@@ -1,8 +1,9 @@
 import{announcementAdmin,meetingAdmin,requestAdmin}from"./member.js";
 import{minutesPanel}from"./minutes.js";
+import{eventsPanel,auditPanel}from"./events.js";
 import{recordsPanel}from"./records.js";
 /* Secretary portal, stage 1. Only personal details are read here, never money columns. */
-const PAGES=[["dashboard","Dashboard"],["members","Members"],["meetings","Meetings"],["minutes","Meeting Minutes"],["documents","Documents"],["letters","Correspondence"],["news","Announcements"],["requests","Member Requests"],["reports","Reports"]];
+const PAGES=[["dashboard","Dashboard"],["members","Members"],["meetings","Meetings"],["minutes","Meeting Minutes"],["documents","Documents"],["letters","Correspondence"],["events","Events"],["audit","Audit Log"],["news","Announcements"],["requests","Member Requests"],["reports","Reports"]];
 const FIELDS=[["name","Full name"],["phone","Phone"],["id_number","ID number"],["area","Area"],["kin","Next of kin"],["kinPhone","Next of kin phone"]];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const day=d=>d?new Date(d).toLocaleDateString("en-KE",{dateStyle:"medium"}):"-";
@@ -30,6 +31,8 @@ const who=async()=>Object.fromEntries((await members(sb)).map(m=>[m.id,m]));
 if(page==="meetings"){const w=await who();el.innerHTML="<h2>Meetings</h2>";return meetingAdmin(sb,el,toast,w)}
 if(page==="minutes"){el.innerHTML="<h2>Meeting Minutes</h2>";return minutesPanel(sb,el,toast,"secretary")}
 if(page==="documents"||page==="letters"){el.innerHTML="";return recordsPanel(sb,el,toast,page,true)}
+if(page==="events"){el.innerHTML="";return eventsPanel(sb,el,toast,"secretary")}
+if(page==="audit"){el.innerHTML="";return auditPanel(sb,el)}
 if(page==="news"){el.innerHTML="<h2>Announcements</h2>";return announcementAdmin(sb,el,toast)}
 if(page==="requests"){el.innerHTML="<h2>Member Requests</h2>";return requestAdmin(sb,el,toast,await who())}
 el.innerHTML="<p>Loading…</p>";
