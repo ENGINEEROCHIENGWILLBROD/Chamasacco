@@ -30,6 +30,22 @@ box.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{const a=data.fin
 if(change.status==="approved"){change.approved_amount=Number(box.querySelector(`[data-amt="${a.id}"]`).value);if(!(change.approved_amount>0))return toast("Enter a valid amount")}
 const r=await sb.from("loan_applications").update(change).eq("id",a.id).eq("status","pending").select();
 if(r.error||!r.data.length)return toast("Could not save the decision");box.remove();loanRequests(sb,el,toast)})}
+const label={contribution:"Contribution",repayment:"Loan repayment",issue:"Problem report"};
+function payView(p){const item=a=>row(label[a.purpose]+(a.purpose==="issue"?"":" · "+kes(a.amount)),day(a.paid_on)+(a.code?" · "+esc(a.code):"")+(a.issue?" · "+esc(a.issue):""),esc(a.status));
+return`<div class="panel"><h3>How to pay</h3><p style="white-space:pre-wrap">${esc(p.instructions||"Ask your chama officials for payment details.")}</p><p>Your reference: <b>${p.reference}</b></p></div>
+<div class="panel"><h3>Confirm a payment</h3><form id="payForm" class="form-grid"><label>For<select name="purpose"><option value="contribution">Contribution</option><option value="repayment">Loan repayment</option></select></label><label>Amount (KES)<input name="amount" type="number" min="1" required></label><label>M-Pesa code<input name="code" required></label><label>Date paid<input name="date" type="date" required></label><button class="btn solid">Submit</button></form></div>
+${panel("Pending",p.payments.filter(a=>a.status==="pending").map(item),"None.")}
+${panel("Confirmed",p.payments.filter(a=>a.status==="confirmed").map(item),"None yet.")}
+${panel("Rejected",p.payments.filter(a=>a.status==="rejected").map(item),"None.")}
+<div class="panel"><h3>Report an incorrect payment</h3><form id="issueForm" class="form-grid"><label>What is wrong? Include the code, amount and date<input name="note" maxlength="300" required></label><button class="btn outline">Send report</button></form></div><p id="payMsg"></p>`}
+export async function paymentRequests(sb,el,toast){const box=document.createElement("div");el.appendChild(box);
+const[{data,error},info]=await Promise.all([sb.from("member_payments").select("*,members(name)").eq("status","pending").order("created_at"),sb.from("organizations").select("pay_instructions").limit(1)]);
+if(error||!box.isConnected)return;
+box.innerHTML=`<div class="panel"><h3>Payments to confirm</h3>${data.length?data.map(a=>row(esc(a.members?.name)+" · "+label[a.purpose],kes(a.amount)+" · "+esc(a.code||"")+" · "+day(a.paid_on)+(a.issue?" · "+esc(a.issue):""),`<button class="btn solid" data-id="${a.id}" data-d="confirmed">${a.purpose==="issue"?"Resolved":"Confirm"}</button> <button class="btn outline" data-id="${a.id}" data-d="rejected">Reject</button>`)).join(""):"<p>Nothing waiting.</p>"}</div>
+<div class="panel"><h3>Payment instructions for members</h3><textarea rows="3" style="width:100%" placeholder="Paybill or till number, account, steps">${esc(info.data?.[0]?.pay_instructions||"")}</textarea><button class="btn outline" data-save>Save instructions</button></div>`;
+const call=async(n,a)=>{const{error}=await sb.rpc(n,a);toast(error?error.message:"Saved");return!error};
+box.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{b.disabled=true;if(await call("decide_payment",{p_id:b.dataset.id,p_status:b.dataset.d}))location.reload();else b.disabled=false});
+box.querySelector("[data-save]").onclick=()=>call("set_pay_instructions",{p_text:box.querySelector("textarea").value})}
 function savingsView(s){return`<div class="stat"><small>Total savings to date</small><strong>${kes(s.total)}</strong><small>Deductions: ${kes(s.deductions)}</small></div>
 <p><button class="btn solid" id="statement">Download statement</button></p>
 ${panel("Missed or short contributions",missed(s).map(x=>row(MON[x.i]+" "+s.year,s.expected?"Expected "+kes(s.expected):"Nothing recorded",kes(x.v))),"None.")}
@@ -42,6 +58,7 @@ if(error||!d)return false;
 const{data:s}=await sb.rpc("member_savings");
 if(s)d.savings=s.total;
 const{data:l}=await sb.rpc("member_loans");
+const{data:p}=await sb.rpc("member_payment_info");
 hideMember();
 document.getElementById("authView").classList.add("hidden");
 document.getElementById("appView").classList.add("hidden");
@@ -49,13 +66,14 @@ const card=(label,value,note="")=>`<div class="stat"><small>${label}</small><str
 const el=document.createElement("main");el.id="memberView";
 el.style.cssText="max-width:720px;margin:0 auto;padding:16px";
 el.innerHTML=`<div class="page-head"><div><h2>Welcome, ${esc(d.name)}</h2><p>${esc(d.chama)}</p></div><button class="btn outline" id="memberOut">Sign out</button></div>
-<p><button class="btn outline" data-tab="home">Dashboard</button> <button class="btn outline" data-tab="save">My Savings</button> <button class="btn outline" data-tab="loan">My Loans</button></p><div id="tabHome"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px">
+<p><button class="btn outline" data-tab="home">Dashboard</button> <button class="btn outline" data-tab="save">My Savings</button> <button class="btn outline" data-tab="loan">My Loans</button> <button class="btn outline" data-tab="pay">Payments</button></p><div id="tabHome"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px">
 ${card("Total savings",kes(d.savings),"After deductions")}${card("Total contributions",kes(d.contributions))}${card("Outstanding loan",kes(d.loan))}
 ${card("Next contribution due",d.due_date?day(d.due_date):"Not set",d.due_amount?kes(d.due_amount):"")}</div>
-<div class="panel"><h3>Recent account activity</h3>${d.activity.length?d.activity.map(a=>`<div class="p-row"><span><b>${esc(a.type)}</b><small>${day(a.date)}${a.note?" · "+esc(a.note):""}</small></span><b>${kes(a.amount)}</b></div>`).join(""):"<p>No activity yet.</p>"}</div></div><div id="tabSave" hidden>${s?savingsView(s):"<p>Savings are not available yet.</p>"}</div><div id="tabLoan" hidden>${l?loansView(l):"<p>Loans are not available yet.</p>"}</div>`;
+<div class="panel"><h3>Recent account activity</h3>${d.activity.length?d.activity.map(a=>`<div class="p-row"><span><b>${esc(a.type)}</b><small>${day(a.date)}${a.note?" · "+esc(a.note):""}</small></span><b>${kes(a.amount)}</b></div>`).join(""):"<p>No activity yet.</p>"}</div></div><div id="tabSave" hidden>${s?savingsView(s):"<p>Savings are not available yet.</p>"}</div><div id="tabLoan" hidden>${l?loansView(l):"<p>Loans are not available yet.</p>"}</div><div id="tabPay" hidden>${p?payView(p):"<p>Payments are not available yet.</p>"}</div>`;
 document.body.appendChild(el);
 el.querySelector("#memberOut").onclick=async()=>{await sb.auth.signOut();location.reload()};
-el.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{el.querySelector("#tabHome").hidden=b.dataset.tab!=="home";el.querySelector("#tabSave").hidden=b.dataset.tab!=="save";el.querySelector("#tabLoan").hidden=b.dataset.tab!=="loan"});
+el.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{el.querySelector("#tabHome").hidden=b.dataset.tab!=="home";el.querySelector("#tabSave").hidden=b.dataset.tab!=="save";el.querySelector("#tabLoan").hidden=b.dataset.tab!=="loan";el.querySelector("#tabPay").hidden=b.dataset.tab!=="pay"});
+if(p){const send=f=>f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;const v=new FormData(f);const{error}=await sb.rpc("member_submit_payment",{p_purpose:v.get("purpose")||"issue",p_amount:Number(v.get("amount")),p_code:v.get("code")||"",p_date:v.get("date"),p_note:v.get("note")||""});if(!error)return location.reload();el.querySelector("#payMsg").textContent=error.message;b.disabled=false};send(el.querySelector("#payForm"));send(el.querySelector("#issueForm"))}
 if(l){el.querySelector("#loanStatement").onclick=()=>loanStatement(l);const f=el.querySelector("#loanForm");if(f)f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;const v=new FormData(f);const{error}=await sb.rpc("member_apply_loan",{p_amount:Number(v.get("amount")),p_months:Number(v.get("months")),p_purpose:v.get("purpose")});if(!error)return location.reload();el.querySelector("#loanMsg").textContent=error.message;b.disabled=false}}
 if(s)el.querySelector("#statement").onclick=()=>statement(s);
 return true}
