@@ -1,4 +1,4 @@
-import{showMember,hideMember}from"./member.js";
+import{showMember,hideMember,loanRequests}from"./member.js";
 import{supabaseConfig}from"./supabase-config.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -518,6 +518,7 @@ else if(active==="settings"&&boss)renderConfig(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
 else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
+if(active==="loans"&&sb&&!demo&&!boss)loanRequests(sb,el,toast);
 el.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openForm(b.dataset.add));if($("exportCsv"))$("exportCsv").onclick=exportCsv;if($("checkUpdate"))$("checkUpdate").onclick=async()=>{toast("Checking for updates…");const r=window.sunriseCheckUpdate?await window.sunriseCheckUpdate():"unavailable";toast(r==="available"?"Update available — tap Update now at the bottom":r==="latest"?"You are on the latest version":"Updates work in the installed app or the web address, not in this preview.")}}
 
 /* ---------- Members page ---------- */
@@ -595,7 +596,7 @@ function sendSms(){if(demo||!sb)return;sb.functions.invoke("send-sms").then(r=>{
 function openForm(k){const ms=[...records.members].sort((a,b)=>a.name.localeCompare(b.name));if(!ms.length)return toast("Add a member first.");const fs=[["amount","Amount (KES)","number"],["date","Date","date"],["note","Notes / reference","text"]];
 showModal("Add "+k.slice(0,-1),`<div class="form-grid"><label>Member<select name="member_id" required><option value="">Select member</option>${ms.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}${m.id_number?" - ID "+esc(m.id_number):""}</option>`).join("")}</select></label>${fs.map(([n,l,t])=>`<label>${l}<input name="${n}" type="${t}" ${n==="amount"?'min="0" step="0.01"':''} ${n==="date"?'value="'+new Date().toISOString().slice(0,10)+'"':''} required></label>`).join("")}</div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Save record</button></div>`);
 $("cancelForm").onclick=closeModal;
-if(k==="transactions")($("recordForm").querySelector(".form-grid")||$("recordForm")).insertAdjacentHTML("afterbegin",'<label>Type<select name="kind"><option value="deposit">Deposit</option><option value="withdrawal">Withdrawal</option><option value="other">Other</option></select></label>');
+if(k==="transactions")($("recordForm").querySelector(".form-grid")||$("recordForm")).insertAdjacentHTML("afterbegin",'<label>Type<select name="kind"><option value="deposit">Deposit</option><option value="withdrawal">Withdrawal</option><option value="repayment">Loan repayment</option><option value="other">Other</option></select></label>');
 $("recordForm").onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));d.amount=Number(d.amount);d.member=ms.find(m=>m.id===d.member_id).name;try{if(demo){records[k].push(d);saveLocal()}else{records[k].push(await dbRun(sb.from(k).insert(d)));sendSms()}closeModal();render();toast("Record saved")}catch(x){toast("Save failed: "+x.message)}}}
 
 /* ---------- Exports ---------- */
