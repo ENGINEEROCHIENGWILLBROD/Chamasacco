@@ -1,10 +1,11 @@
 import{announcementAdmin,meetingAdmin,requestAdmin}from"./member.js";
 import{minutesPanel}from"./minutes.js";
+import{attendancePanel}from"./attendance.js";
 import{electionsPanel}from"./elections.js";
 import{eventsPanel,auditPanel}from"./events.js";
 import{recordsPanel}from"./records.js";
 /* Secretary portal, stage 1. Only personal details are read here, never money columns. */
-const PAGES=[["dashboard","Dashboard"],["members","Members"],["meetings","Meetings"],["minutes","Meeting Minutes"],["documents","Documents"],["letters","Correspondence"],["events","Events"],["elections","Elections"],["audit","Audit Log"],["settings","Settings"],["news","Announcements"],["requests","Member Requests"],["reports","Reports"]];
+const PAGES=[["dashboard","Dashboard"],["members","Members"],["meetings","Meetings"],["attendance","Attendance"],["minutes","Meeting Minutes"],["documents","Documents"],["letters","Correspondence"],["events","Events"],["elections","Elections"],["audit","Audit Log"],["settings","Settings"],["news","Announcements"],["requests","Member Requests"],["reports","Reports"]];
 const FIELDS=[["name","Full name"],["phone","Phone"],["id_number","ID number"],["area","Area"],["kin","Next of kin"],["kinPhone","Next of kin phone"]];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const day=d=>d?new Date(d).toLocaleDateString("en-KE",{dateStyle:"medium"}):"-";
@@ -37,6 +38,7 @@ if(page==="events"){el.innerHTML="";return eventsPanel(sb,el,toast,"secretary")}
 if(page==="audit"){el.innerHTML="";return auditPanel(sb,el)}
 if(page==="elections"){el.innerHTML="";return electionsPanel(sb,el,toast,"secretary")}
 if(page==="settings"){el.innerHTML=`<h2>Settings</h2><div class="panel"><h3>Change password</h3><p>Signed in: ${esc(ctx.email)}</p><form><label>Current password<input name="old" type="password" autocomplete="current-password" required></label><label>New password<input name="pass" type="password" minlength="8" autocomplete="new-password" required></label><label>Confirm new password<input name="again" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn solid">Change password</button></form></div>`;return ctx.wirePassword(el.querySelector("form"))}
+if(page==="attendance"){el.innerHTML="";return attendancePanel(sb,el,toast,true)}
 if(page==="news"){el.innerHTML="<h2>Announcements</h2>";return announcementAdmin(sb,el,toast)}
 if(page==="requests"){el.innerHTML="<h2>Member Requests</h2>";return requestAdmin(sb,el,toast,await who())}
 el.innerHTML="<p>Loading…</p>";
