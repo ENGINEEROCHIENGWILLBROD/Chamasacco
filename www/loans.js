@@ -1,5 +1,6 @@
 /* Loan rules, loans and repayments (Treasurer), and loan approval (Chairman). */
 import{moneyApprovals}from"./money.js";
+import{adjustApprovals}from"./adjust.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const kes=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Nairobi"});
@@ -33,7 +34,7 @@ p.guarantors=[...f.querySelectorAll("[data-g]")].map(x=>x.value);run(btn,"tr_new
 el.querySelectorAll("[data-pay]").forEach(b=>b.onclick=()=>run(b,"tr_disburse",{p_id:b.dataset.pay,p_ref:b.parentElement.querySelector("[data-ref]").value},"Loan paid out"));
 el.querySelectorAll("[data-undo]").forEach(b=>b.onclick=()=>{if(b.dataset.sure)return run(b,"tr_reverse_repayment",{p_id:b.dataset.undo},"Payment reversed");b.dataset.sure=1;b.textContent="Tap again to reverse"})}
 
-export async function loanApprovals(sb,el,toast){moneyApprovals(sb,el,toast);const box=document.createElement("div");el.appendChild(box);
+export async function loanApprovals(sb,el,toast){moneyApprovals(sb,el,toast);adjustApprovals(sb,el,toast);const box=document.createElement("div");el.appendChild(box);
 const{data,error}=await sb.rpc("chair_pending_loans");if(error||!data.length)return;
 box.innerHTML=`<div class="panel"><h3>Treasurer loans to approve</h3>${data.map(l=>`<div class="p-row"><span><b>${esc(l.member)} · ${kes(l.principal)}</b><small>${l.months} months · ${terms(l)} · total ${kes(l.total)}</small></span><span><button class="btn solid" data-id="${esc(l.id)}" data-ok="1">Approve</button> <button class="btn outline" data-id="${esc(l.id)}">Reject</button></span></div>`).join("")}</div>`;
 box.onclick=async e=>{const b=e.target.closest("[data-id]");if(!b)return;b.disabled=true;const{error}=await sb.rpc("chair_loan",{p_id:b.dataset.id,p_approve:!!b.dataset.ok});

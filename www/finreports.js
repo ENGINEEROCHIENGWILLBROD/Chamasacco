@@ -23,7 +23,11 @@ const receipts=()=>{const g={};book.filter(x=>within(x.date)&&!/^(Moved|Opening)
 const a=Object.entries(g);return[["Type","Received","Paid out"],...a.map(([k,v])=>[k,v>0?v:"",v<0?-v:""]),["Total",sum(a.map(x=>x[1]).filter(v=>v>0)),-sum(a.map(x=>x[1]).filter(v=>v<0))]]};
 const reports={
 "Cashbook":()=>cash(),"Bank reconciliation":()=>cash("Bank"),"M-Pesa reconciliation":()=>cash("M-Pesa"),
-"Receipts and payments":receipts,"Contributions":contrib,
+"Receipts and payments":receipts,
+"Income and expenditure":()=>{const inc={};d.entries.filter(e=>within(e.date)&&!["Monthly","Special"].includes(e.category)).forEach(e=>inc[e.category]=sum([inc[e.category]||0,e.amount]));
+inc["Loan interest"]=sum(loans.payments.filter(x=>within(x.date)).map(x=>{const l=loans.loans.find(v=>v.id===x.loan_id);return l?x.amount*(l.total-l.principal)/l.total:0}));
+const out={};money.requests.filter(r=>r.kind==="expense"&&r.status==="paid"&&within(r.paid_on)).forEach(r=>out[r.category]=sum([out[r.category]||0,r.amount]));
+const ti=sum(Object.values(inc)),to=sum(Object.values(out));return[["Item","Amount"],["INCOME",""],...Object.entries(inc),["Total income",ti],["EXPENDITURE",""],...Object.entries(out),["Total expenditure",to],["Surplus or deficit",sum([ti,-to])]]},"Contributions":contrib,
 "Savings (today)":()=>[["Member","Savings"],...d.members.map(m=>[m.name,n(money.savings[m.id])])],
 "Loan portfolio (today)":()=>portfolio(),"Loan arrears (today)":()=>portfolio(true),
 "Loan repayments":()=>[["Date","Member","Amount","Method","Receipt"],...loans.payments.filter(x=>within(x.date)).map(x=>[x.date,x.member,n(x.amount),x.method,x.ref])],
