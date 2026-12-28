@@ -95,3 +95,32 @@ label.check{display:flex;align-items:center;gap:8px;margin:8px 0}label.check inp
 .secretary .sidebar>*{flex-shrink:0}
 .secretary .logout{position:sticky;bottom:0;background:#101233}
 @media(max-width:900px){.secretary .sidebar{position:fixed;height:auto;align-self:auto}}
+
+/* Slim header and compact group heading for the official portals */
+.topbar{height:auto;min-height:44px;padding:4px 18px;gap:10px;flex-wrap:nowrap}
+.topbar b{font-size:14px;line-height:1.2}
+.topbar small{margin-top:0;font-size:10px}
+.topbar .online-pill{margin:0 0 0 auto;padding:3px 10px;font-size:11px;white-space:nowrap}
+.letterhead{padding:8px 0 6px;gap:6px 24px}
+.lh-brand{gap:12px}
+.lh-brand img{width:60px;height:60px}
+.lh-name b{font-size:25px}
+.lh-name span{font-size:15px;margin-top:0}
+.lh-name em{font-size:11px;margin-top:3px}
+.lh-contact{font-size:11px}
+.lh-contact li{margin:1px 0}
+.content{padding-top:12px}
+.page-head{margin-bottom:12px}
+.content::after{top:44px}
+@media(max-width:900px){
+.topbar{min-height:48px;padding:4px 12px}
+.menu-btn{padding:6px 10px}
+.letterhead{margin:0 12px}
+.lh-brand img{width:52px;height:52px}
+.lh-name b{font-size:21px}
+.lh-name span{font-size:13px}
+.lh-contact{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;font-size:10px}
+.lh-contact li{margin:0;min-width:0;overflow-wrap:anywhere}
+.lh-contact li:nth-child(n+4){grid-column:1/-1}
+.content{padding:10px 14px}
+}
