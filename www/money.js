@@ -3,7 +3,7 @@ import{excel,pdf}from"./reports.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const kes=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
 const CATS=["Office","Transport","Meeting","Administration","Development project","Welfare","Other"];
-const LABEL={pending:"Waiting for Chairman",approved:"Approved, not yet paid",rejected:"Rejected",paid:"Paid"};
+const LABEL={requested:"Member request",pending:"Waiting for Chairman",approved:"Approved, not yet paid",rejected:"Rejected",paid:"Paid"};
 const line=r=>`<b>${esc(r.member||r.category)} · ${kes(r.amount)}</b><small>${r.created_at.slice(0,10)} · ${esc(r.ref)} · ${LABEL[r.status]}${r.note?" · "+esc(r.note):""}${r.remark?" · Chairman: "+esc(r.remark):""}${r.pay_ref?" · "+esc(r.method+" "+r.pay_ref):""}</small>`;
 
 export async function moneyPage(sb,el,toast,kind,members,reload){
@@ -12,11 +12,14 @@ const{data:d,error}=await sb.rpc("tr_money");
 if(error){el.innerHTML="<p>Not available yet. Run treasurer-3.sql in Supabase.</p>";return}
 const w=kind==="withdrawal",div=kind==="dividend",who=kind==="expense"?"Category":"Member",title=div?"Dividends":w?"Withdrawals":"Expenses",list=d.requests.filter(r=>r.kind===kind);
 el.innerHTML=`<h2>${title}</h2><div class="panel"><h3>${div?"Declare dividends":"New request"}</h3><form class="form-grid">${div?`<p>Shared by current savings. Members marked Left are not included.</p><label>Year<input name="year" type="number" value="${new Date().getFullYear()}" required></label>`:w?`<label>Member<select name="member_id" required><option value="">Select member</option>${members.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} · ${kes(d.savings[m.id])}</option>`).join("")}</select></label>`:`<label>Category<select name="category">${CATS.map(c=>`<option>${c}</option>`).join("")}</select></label>`}<label>${div?"Total to share":"Amount"} (KES)<input name="amount" type="number" min="1" step="0.01" required></label>${div?"":`<label>${w?"Note":"Description"}<input name="note" maxlength="300"${w?"":" required"}></label>`}<button class="btn solid">Submit for approval</button></form></div>
-<div class="panel"><h3>History</h3><button class="btn outline" data-f="pdf">PDF</button> <button class="btn outline" data-f="xlsx">Excel</button>${list.map(r=>`<div class="p-row"><span>${line(r)}</span>${r.status==="approved"?`<span><select><option>Cash</option><option>M-Pesa</option><option>Bank</option></select><input placeholder="Payment reference" maxlength="40"><button class="btn solid" data-pay="${esc(r.id)}">Mark as paid</button></span>`:""}</div>`).join("")||"<p>None yet.</p>"}</div>`;
+<div class="panel"><h3>History</h3><button class="btn outline" data-f="pdf">PDF</button> <button class="btn outline" data-f="xlsx">Excel</button>${list.map(r=>`<div class="p-row"><span>${line(r)}</span>${r.status==="approved"?`<span><select><option>Cash</option><option>M-Pesa</option><option>Bank</option></select><input placeholder="Payment reference" maxlength="40"><button class="btn solid" data-pay="${esc(r.id)}">Mark as paid</button></span>`:r.status==="requested"?`<span><input placeholder="Reason to decline" maxlength="300"><button class="btn solid" data-fwd="${esc(r.id)}" data-ok="1">Send to Chairman</button> <button class="btn outline" data-fwd="${esc(r.id)}">Decline</button></span>`:""}</div>`).join("")||"<p>None yet.</p>"}</div>`;
 el.querySelector("form").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
 const v=Object.fromEntries(new FormData(e.target));
 const{error}=await(div?sb.rpc("tr_dividend",{p_total:Number(v.amount),p_year:Number(v.year)}):sb.rpc("tr_request",{p:{...v,kind}}));
 if(error){b.disabled=false;return toast(error.message)}toast("Sent to the Chairman");reload()};
+el.querySelectorAll("[data-fwd]").forEach(b=>b.onclick=async()=>{b.disabled=true;
+const{error}=await sb.rpc("tr_forward",{p_id:b.dataset.fwd,p_ok:!!b.dataset.ok,p_reason:b.parentElement.querySelector("input").value});
+if(error){b.disabled=false;return toast(error.message)}toast("Saved");reload()});
 el.querySelectorAll("[data-pay]").forEach(b=>b.onclick=async()=>{b.disabled=true;const box=b.parentElement;
 const{error}=await sb.rpc("tr_pay_request",{p_id:b.dataset.pay,p_method:box.querySelector("select").value,p_ref:box.querySelector("input").value});
 if(error){b.disabled=false;return toast(error.message)}toast("Payment recorded");reload()});

@@ -1,3 +1,4 @@
+import{withdrawPanel}from"./submissions.js";
 import{supabaseConfig}from"./supabase-config.js";
 import{minutesPanel}from"./minutes.js";
 import{electionsPanel}from"./elections.js";
@@ -176,6 +177,7 @@ ${own?`<div class="mc"><div>Total savings<strong>${kes(d.savings)}</strong><smal
 <div class="mr"><header><b>Recent transactions</b><button type="button" data-tab="save">See all →</button></header>${d.activity.length?d.activity.map(a=>`<div class="p-row"><span><b>${esc(a.type)}</b><small>${day(a.date)}${a.note?" · "+esc(a.note):""}</small></span><b style="color:${a.type==="Contribution"?"#0a6b2b":"#08245c"}">${a.type==="Contribution"?"+":""}${kes(a.amount)}</b></div>`).join(""):'<p style="padding:0 14px">No activity yet.</p>'}</div>
 </div><div id="tabSave" hidden>${s?savingsView(s):"<p>Savings are not available yet.</p>"}</div><div id="tabLoan" hidden>${l?loansView(l):"<p>Loans are not available yet.</p>"}</div><div id="tabPay" hidden>${p?payView(p):"<p>Payments are not available yet.</p>"}</div><div id="tabNews" hidden>${n?newsView(n):"<p>Announcements are not available yet.</p>"}</div><div id="tabMeet" hidden>${mt?meetView(mt):"<p>Meetings are not available yet.</p>"}</div><div id="tabMe" hidden>${u?profileView(u):"<p>Your profile is not available yet.</p>"}</div><div id="tabHelp" hidden>${h?helpView(h):"<p>Help is not available yet.</p>"}</div><nav class="mn${own?" sun":""}">${own?'<div class="brand"><svg viewBox="0 0 400 44" preserveAspectRatio="none"><path fill="#171a45" d="M0 2C80 22 170 32 250 30C310 28 360 16 400 0V44H0z"/><path fill="none" stroke="#e0ac10" stroke-width="3" d="M0 3C80 24 170 34 260 33C310 32 360 24 400 18"/></svg><p>Together We Grow</p></div>':""}${[["home","home","Home"],["save","save","Savings"],["loan","loan","Loans"],["meet","meet","Meetings"],["me","me","Profile"]].map(([t,i,l])=>`<button type="button" data-tab="${t}"${t==="home"?' class="on"':""}>${svg(i)}${l}</button>`).join("")}</nav>`;
 document.body.appendChild(el);
+withdrawPanel(sb,el.querySelector("#tabSave"));
 minutesPanel(sb,el.querySelector("#tabMeet"),()=>{},"member");eventsPanel(sb,el.querySelector("#tabMeet"),()=>{},"member");electionsPanel(sb,el.querySelector("#tabMeet"),()=>{},"member");
 el.querySelectorAll("[data-statement]").forEach(b=>b.onclick=()=>el.querySelector("#statement")?.click());
 el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{el.querySelectorAll(".mn button").forEach(x=>x.classList.toggle("on",x.dataset.tab===b.dataset.tab));scrollTo(0,0)}));
