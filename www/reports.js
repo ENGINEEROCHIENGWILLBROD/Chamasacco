@@ -1,10 +1,10 @@
 /* PDF and Excel reports. money: Chairman's rows, or null for the Secretary. */
 const MARK=["present","absent","apology"];
 function save(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-function excel(title,rows){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),"Report");
+export function excel(title,rows){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),"Report");
 save(new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})]),title+".xlsx")}
 /* Small text-only PDF, so it works offline with no extra library. */
-function pdf(title,rows){
+export function pdf(title,rows){
 const clean=v=>String(v??"").replace(/[^\x20-\x7e]/g,"?");
 const w=rows[0].map((_,i)=>Math.min(30,Math.max(...rows.map(r=>clean(r[i]).length))));
 const line=r=>r.map((v,i)=>clean(v).slice(0,w[i]).padEnd(w[i])).join("  ");

@@ -1,6 +1,7 @@
 import{showMember,hideMember,loanRequests,paymentRequests,announcementAdmin,meetingAdmin,requestAdmin,memberRegister,loginId}from"./member.js";
 import{supabaseConfig}from"./supabase-config.js";
 import{minutesPanel}from"./minutes.js";
+import{treasurerOn,treasurerRender}from"./treasurer.js";
 import{reportsPanel}from"./reports.js";
 import{attendancePanel}from"./attendance.js";
 import{electionsPanel}from"./elections.js";
@@ -127,7 +128,7 @@ if(me.suspended){toast("Your account is suspended. Contact the super admin.");aw
 if(me.temp_expired){toast("Your temporary password has expired. Ask the super admin for a new one.");await sb.auth.signOut();showLogin();return}
 if(me.must_change_password){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("newPassForm").classList.remove("hidden");return}
 if(me.role==="chairman"&&me.profile_done===false){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("profileForm").classList.remove("hidden");$("profName").value=me.full_name||"";$("profPhone").value=me.phone||"";return}
-$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");setRole(me.role);setOrg(me);window.SUNRISE_NAME=me.full_name;if(/^secretary$/i.test(me.role||""))secretaryOn({render});else secretaryOff();await showApp();if(me.role==="chairman")startSync();else showNotices(me.role)}
+$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");setRole(me.role);setOrg(me);window.SUNRISE_NAME=me.full_name;if(/^secretary$/i.test(me.role||""))secretaryOn({render});else if(/^treasurer$/i.test(me.role||""))treasurerOn({render});else secretaryOff();await showApp();if(me.role==="chairman")startSync();else showNotices(me.role)}
 $("profileForm").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;try{await rpc("complete_profile",{p_name:$("profName").value,p_phone:$("profPhone").value});toast("Account setup complete");await enter()}catch(x){toast(x.message)}b.disabled=false};
 async function adminCall(body){
 const{data,error}=await sb.functions.invoke("admin-users",{body});
@@ -516,6 +517,7 @@ async function dbRun(query){const{data,error}=await query.select().single();if(e
 function table(k,a){if(!a.length)return'<div class="empty">No records yet. Add the first record.</div>';let cols=["date","member","amount","note"];return`<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${a.map(r=>`<tr>${cols.map(c=>`<td>${c==="amount"?money(r[c]):esc(r[c]??"—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
 
 function render(){let el=$("pageContent");$("pageTitle").textContent=pages[active];const boss=window.SUNRISE_ROLE==="super_admin";el.classList.toggle("home",active==="dashboard"&&!boss);
+if(/^treasurer$/i.test(window.SUNRISE_ROLE||"")){$("pageTitle").textContent="Treasurer Portal";treasurerRender({sb,toast,render,wirePassword,email:user?.email,hostId:"pageContent",name:window.SUNRISE_NAME||user?.email||"Treasurer"});return}
 if(/^secretary$/i.test(window.SUNRISE_ROLE||"")){$("pageTitle").textContent="Secretary Portal";secretaryRender({sb,toast,render,wirePassword,email:user?.email,hostId:"pageContent",name:window.SUNRISE_NAME||user?.email||"Secretary"});return}
 if(boss&&active==="dashboard"){renderPlatform(el);return}
 if(active==="dashboard")el.innerHTML=`<div class="page-head"><div><h2>Good day 👋</h2><p>Here's the group's financial overview.</p></div><button class="btn solid" data-add="contributions">＋ Record contribution</button></div><div class="stats"><div class="stat"><small>Registered members</small><strong>${records.members.length}</strong></div><div class="stat"><small>Total contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans issued</small><strong>${money(sum(records.loans)+members().reduce((n,m)=>n+m.loan,0))}</strong></div><div class="stat"><small>Transactions</small><strong>${records.transactions.length+records.contributions.length}</strong></div></div><div class="panel"><h3>Recent contributions</h3>${table("contributions",records.contributions.slice(-5).reverse())}</div>`;
