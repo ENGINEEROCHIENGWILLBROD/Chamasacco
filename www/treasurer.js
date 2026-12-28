@@ -10,7 +10,7 @@ import{receiptsPage}from"./receipts.js";
 import{submissionsPage}from"./submissions.js";
 import{targetsPage}from"./targets.js";
 import{adjustPage,profilePanel}from"./adjust.js";
-const PAGES=[["dashboard","Dashboard"],["contributions","Contributions"],["submissions","Member Payments"],["loans","Loans & Repayments"],["withdrawal","Withdrawals"],["expense","Expenses"],["targets","Targets & Reminders"],["fines","Fines & Penalties"],["dividend","Dividends"],["cash","Cashbook & Bank"],["receipts","Receipts"],["reports","Financial Reports"],["adjust","Corrections"],["audit","Audit & History"],["settings","Settings"]];
+const PAGES=[["dashboard","Dashboard"],["contributions","Contributions"],["submissions","Payments & Messages"],["loans","Loans & Repayments"],["withdrawal","Withdrawals"],["expense","Expenses"],["targets","Targets & Reminders"],["fines","Fines & Penalties"],["dividend","Dividends"],["cash","Cashbook & Bank"],["receipts","Receipts"],["reports","Financial Reports"],["adjust","Corrections"],["audit","Audit & History"],["settings","Settings"]];
 const CATS=["Monthly","Special","Development","Welfare","Registration fee"],METHODS=["Cash","M-Pesa","Bank"];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const kes=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
