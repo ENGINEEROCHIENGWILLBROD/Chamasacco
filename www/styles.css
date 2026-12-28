@@ -131,11 +131,11 @@ label.check{display:flex;align-items:center;gap:8px;margin:8px 0}label.check inp
 .welcome-row h2{margin:0;min-width:0;overflow-wrap:anywhere}
 .welcome-row .btn{flex-shrink:0;white-space:nowrap}
 
-/* Secretary and Treasurer: the branding stays at the bottom and the page scrolls behind it */
-.secretary .brand-footer{position:fixed;left:250px;right:0;bottom:0;margin:0;z-index:4;pointer-events:none}
-.secretary .bf-wave{height:34px}
-.secretary .bf-body{padding:0 16px calc(8px + env(safe-area-inset-bottom,0px))}
-.secretary .content{padding-bottom:130px}
-@media(max-width:900px){.secretary .brand-footer{left:0}}
+/* Chairman, Secretary and Treasurer: the branding stays at the bottom and the page scrolls behind it */
+#appView:not(.superadmin):not(.otherorg) .brand-footer{position:fixed;left:250px;right:0;bottom:0;margin:0;z-index:4;pointer-events:none}
+#appView:not(.superadmin):not(.otherorg) .bf-wave{height:34px}
+#appView:not(.superadmin):not(.otherorg) .bf-body{padding:0 16px calc(8px + env(safe-area-inset-bottom,0px))}
+#appView:not(.superadmin):not(.otherorg) .content{padding-bottom:130px}
+@media(max-width:900px){#appView:not(.superadmin):not(.otherorg) .brand-footer{left:0}}
 /* Little height, for example with the keyboard open: give the space back to the form */
-@media(max-height:500px){.secretary .brand-footer{position:relative;left:0}.secretary .content{padding-bottom:20px}}
+@media(max-height:500px){#appView:not(.superadmin):not(.otherorg) .brand-footer{position:relative;left:0}#appView:not(.superadmin):not(.otherorg) .content{padding-bottom:20px}}
