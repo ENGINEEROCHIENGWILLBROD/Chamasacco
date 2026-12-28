@@ -29,6 +29,7 @@ function csv(name,list){const q=v=>{let t=String(v??"");if(/^[=+\-@]/.test(t))t=
 const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+[["Member no.",...FIELDS.map(f=>f[1]),"Status","Registered"],...list.map(m=>[m.member_no,...FIELDS.map(f=>m[f[0]]),STATUS[m.status],day(m.created_at)])].map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
 
 export async function secretaryRender(ctx){const{sb,toast,name}=ctx,el=document.createElement("div");
+el.addEventListener("click",e=>{if(e.target.closest("[data-signout]"))document.getElementById("logoutBtn").click()});
 const host=document.getElementById(ctx.hostId);host.replaceChildren(el);
 try{
 const who=async()=>Object.fromEntries((await members(sb)).map(m=>[m.id,m]));
@@ -53,5 +54,5 @@ slot.querySelector("form").onsubmit=async e=>{e.preventDefault();const data=Obje
 el.querySelector("[type=search]").oninput=e=>draw(e.target.value);el.querySelector("[data-new]").onclick=()=>edit({});box.onclick=e=>{const b=e.target.closest("[data-id]");if(b)edit(list.find(m=>m.id===b.dataset.id))};draw();return}
 const[mt,an,rq]=await Promise.all([sb.from("meetings").select("title,meet_at").gte("meet_at",new Date().toISOString()).order("meet_at").limit(5),sb.from("announcements").select("title,created_at").order("created_at",{ascending:false}).limit(5),sb.from("member_requests").select("id").eq("status","open")]);
 const stat=(l,v)=>`<div class="stat"><small>${l}</small><strong>${v}</strong></div>`,rows=(r,d)=>r.error?"<p>Could not load.</p>":r.data.map(x=>`<div class="p-row"><span><b>${esc(x.title)}</b><small>${day(x[d])}</small></span></div>`).join("")||"<p>Nothing yet.</p>";
-el.innerHTML=`<h2>Welcome, ${esc(name)}</h2><div class="stats">${stat("Registered members",list.length)}${stat("Upcoming meetings (next 5)",mt.error?"-":mt.data.length)}${stat("Open member requests",rq.error?"-":rq.data.length)}</div><div class="panel"><h3>Upcoming meetings</h3>${rows(mt,"meet_at")}</div><div class="panel"><h3>Latest announcements</h3>${rows(an,"created_at")}</div>`;
+el.innerHTML=`<div class="welcome-row"><h2>Welcome, ${esc(name)}</h2><button type="button" class="btn outline" data-signout>Sign out</button></div><div class="stats">${stat("Registered members",list.length)}${stat("Upcoming meetings (next 5)",mt.error?"-":mt.data.length)}${stat("Open member requests",rq.error?"-":rq.data.length)}</div><div class="panel"><h3>Upcoming meetings</h3>${rows(mt,"meet_at")}</div><div class="panel"><h3>Latest announcements</h3>${rows(an,"created_at")}</div>`;
 }catch(x){el.innerHTML=`<p>Could not load: ${esc(x.message)}</p>`}}
