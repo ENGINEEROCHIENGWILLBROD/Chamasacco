@@ -5,7 +5,7 @@ const kes=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Nairobi"});
 const terms=l=>`${l.rate}% per ${l.period}, ${l.method==="flat"?"flat":"reducing balance"}`;
 const due=(start,n)=>{const[y,m,d]=start.split("-").map(Number),last=new Date(y,m+n,0).getDate();return new Date(y,m-1+n,Math.min(d,last)).toLocaleDateString("en-CA")};
-function arrears(l){if(l.status!=="disbursed")return 0;let n=0;while(n<l.months&&due(l.disbursed_on,n+1)<today())n++;
+export function arrears(l){if(l.status!=="disbursed")return 0;let n=0;while(n<l.months&&due(l.disbursed_on,n+1)<today())n++;
 return Math.max(0,Math.min(Number(l.total),n===l.months?Number(l.total):n*l.installment)-l.paid)}
 
 export async function settingsPanel(sb,el,toast){const box=document.createElement("div");el.appendChild(box);

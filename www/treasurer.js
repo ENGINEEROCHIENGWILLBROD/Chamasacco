@@ -5,7 +5,8 @@ import{auditPanel}from"./events.js";
 import{moneyPage}from"./money.js";
 import{cashPage}from"./cashbook.js";
 import{finesPage}from"./fines.js";
-const PAGES=[["dashboard","Dashboard"],["contributions","Contributions"],["loans","Loans & Repayments"],["withdrawal","Withdrawals"],["expense","Expenses"],["fines","Fines & Penalties"],["dividend","Dividends"],["cash","Cashbook & Bank"],["audit","Audit & History"],["settings","Settings"]];
+import{reportsPage}from"./finreports.js";
+const PAGES=[["dashboard","Dashboard"],["contributions","Contributions"],["loans","Loans & Repayments"],["withdrawal","Withdrawals"],["expense","Expenses"],["fines","Fines & Penalties"],["dividend","Dividends"],["cash","Cashbook & Bank"],["reports","Financial Reports"],["audit","Audit & History"],["settings","Settings"]];
 const CATS=["Monthly","Special","Development","Welfare","Registration fee"],METHODS=["Cash","M-Pesa","Bank"];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const kes=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -26,6 +27,7 @@ const row=(e)=>`<span><b>${esc(e.member)} · ${kes(e.amount)}</b><small>${esc(e.
 
 export async function treasurerRender(ctx){const{sb,toast,name}=ctx,el=document.createElement("div");
 document.getElementById(ctx.hostId).replaceChildren(el);
+if(page==="reports")return reportsPage(ctx.sb,el,ctx.toast);
 if(page==="audit"){return auditPanel(sb,el)}
 if(page==="settings"){el.innerHTML=`<h2>Settings</h2><div class="panel"><h3>Change password</h3><p>Signed in: ${esc(ctx.email)}</p><form><label>Current password<input name="old" type="password" autocomplete="current-password" required></label><label>New password<input name="pass" type="password" minlength="8" autocomplete="new-password" required></label><label>Confirm new password<input name="again" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn solid">Change password</button></form></div>`;ctx.wirePassword(el.querySelector("form"));return settingsPanel(sb,el,toast)}
 el.innerHTML="<p>Loading…</p>";
