@@ -1,7 +1,8 @@
 /* Treasurer portal, stage 1. All money data comes through database functions that check the role. */
 import{excel,pdf}from"./reports.js";
+import{settingsPanel,loansPage}from"./loans.js";
 import{auditPanel}from"./events.js";
-const PAGES=[["dashboard","Dashboard"],["contributions","Contributions"],["audit","Audit & History"],["settings","Settings"]];
+const PAGES=[["dashboard","Dashboard"],["contributions","Contributions"],["loans","Loans & Repayments"],["audit","Audit & History"],["settings","Settings"]];
 const CATS=["Monthly","Special","Development","Welfare","Registration fee"],METHODS=["Cash","M-Pesa","Bank"];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const kes=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -23,12 +24,13 @@ const row=(e)=>`<span><b>${esc(e.member)} · ${kes(e.amount)}</b><small>${esc(e.
 export async function treasurerRender(ctx){const{sb,toast,name}=ctx,el=document.createElement("div");
 document.getElementById(ctx.hostId).replaceChildren(el);
 if(page==="audit"){return auditPanel(sb,el)}
-if(page==="settings"){el.innerHTML=`<h2>Settings</h2><div class="panel"><h3>Change password</h3><p>Signed in: ${esc(ctx.email)}</p><form><label>Current password<input name="old" type="password" autocomplete="current-password" required></label><label>New password<input name="pass" type="password" minlength="8" autocomplete="new-password" required></label><label>Confirm new password<input name="again" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn solid">Change password</button></form></div>`;return ctx.wirePassword(el.querySelector("form"))}
+if(page==="settings"){el.innerHTML=`<h2>Settings</h2><div class="panel"><h3>Change password</h3><p>Signed in: ${esc(ctx.email)}</p><form><label>Current password<input name="old" type="password" autocomplete="current-password" required></label><label>New password<input name="pass" type="password" minlength="8" autocomplete="new-password" required></label><label>Confirm new password<input name="again" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn solid">Change password</button></form></div>`;ctx.wirePassword(el.querySelector("form"));return settingsPanel(sb,el,toast)}
 el.innerHTML="<p>Loading…</p>";
 const{data:d,error}=await sb.rpc("tr_data");
 if(error){el.innerHTML=`<p>Could not load: ${esc(error.message)}</p>`;return}
 const total=(f,a)=>a.reduce((n,x)=>n+Number(x[f]||0),0),active=d.members.filter(m=>m.status!=="left");
 const missing=d.expected?active.filter(m=>Number(m.this_month)<Number(d.expected)):[];
+if(page==="loans")return loansPage(sb,el,toast,d.members,ctx.render);
 if(page==="dashboard"){const stat=(l,v)=>`<div class="stat"><small>${l}</small><strong>${v}</strong></div>`;
 el.innerHTML=`<h2>Welcome, ${esc(name)}</h2><div class="stats">${stat("Total member savings",kes(total("savings",d.members)))}${stat("Loans issued",kes(d.loans_issued))}${stat("Outstanding loans",kes(total("loan",d.members)))}${stat("Behind this month",d.expected?missing.length:"-")}</div><div class="panel"><h3>Contribution deadline</h3><p>${d.due_day?`Day ${d.due_day} of each month · ${kes(d.expected)}`:"Not set by the Chairman yet."}</p></div><div class="panel"><h3>Recent entries</h3>${d.entries.slice(0,8).map(e=>`<div class="p-row">${row(e)}</div>`).join("")||"<p>Nothing yet.</p>"}</div>`;return}
 el.innerHTML=`<h2>Contributions</h2><div class="panel"><h3>Record a payment</h3><form class="form-grid" data-add><label>Member<select name="member_id" required><option value="">Select member</option>${active.map(m=>`<option value="${esc(m.id)}">${m.no?m.no+". ":""}${esc(m.name)}</option>`).join("")}</select></label><label>Category<select name="category">${opts(CATS)}</select></label><label>Amount (KES)<input name="amount" type="number" min="1" step="0.01" required></label><label>Date paid<input name="date" type="date" max="${today()}" value="${today()}" required></label><label>Method<select name="method">${opts(METHODS)}</select></label><label>M-Pesa / bank reference<input name="pay_ref" maxlength="40"></label><label>Note<input name="note" maxlength="300"></label><button class="btn solid">Save</button></form></div>

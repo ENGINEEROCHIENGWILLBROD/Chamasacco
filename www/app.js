@@ -1,6 +1,7 @@
 import{showMember,hideMember,loanRequests,paymentRequests,announcementAdmin,meetingAdmin,requestAdmin,memberRegister,loginId}from"./member.js";
 import{supabaseConfig}from"./supabase-config.js";
 import{minutesPanel}from"./minutes.js";
+import{loanApprovals}from"./loans.js";
 import{treasurerOn,treasurerRender}from"./treasurer.js";
 import{reportsPanel}from"./reports.js";
 import{attendancePanel}from"./attendance.js";
@@ -10,7 +11,7 @@ import{recordsPanel}from"./records.js";
 import{secretaryOn,secretaryOff,secretaryRender}from"./secretary.js";
 const $=id=>document.getElementById(id);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Chamas & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",sms:"SMS Credits",security:"Security & Access",logs:"Activity Logs",notices:"Notifications",support:"Support",profile:"My Profile",register:"Client Registration",usage:"Usage & Monitoring",settings:"Settings"};
+const pages={dashboard:"Dashboard",members:"Members",contributions:"Contributions",loans:"Loans",transactions:"Transactions",reports:"Reports",orgs:"Groups & Saccos",chairmen:"Client accounts",subs:"Subscriptions & Plans",sms:"SMS Credits",security:"Security & Access",logs:"Activity Logs",notices:"Notifications",support:"Support",profile:"My Profile",register:"Client Registration",usage:"Usage & Monitoring",settings:"Settings"};
 let sb=null,user=null,demo=false,active="dashboard",memberFilter="all",memberQuery="";
 let records={members:[],contributions:[],loans:[],transactions:[]};
 const money=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -56,7 +57,7 @@ function showModal(title,html,wide){$("modalTitle").textContent=title;$("recordF
 
 /* ---------- Roles and first sign-in ---------- */
 const SUPERAPP=new URLSearchParams(location.search).get("app")==="superadmin";
-if(SUPERAPP){document.title="Chamas & Saccos Super Admin";$("authView").classList.add("superapp");const i=$("authView").querySelector(".brand-logo");i.src="assets/superadmin-logo.png";i.alt="Chamas & Saccos Super Admin"}
+if(SUPERAPP){document.title="Groups & Saccos Super Admin";$("authView").classList.add("superapp");const i=$("authView").querySelector(".brand-logo");i.src="assets/superadmin-logo.png";i.alt="Groups & Saccos Super Admin"}
 let config={};
 /* Super admin menu: order, labels and icons */
 const icons={dashboard:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
@@ -68,7 +69,7 @@ support:'<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H5a1 1 0 0 1-1-1zM20 14h-3v5
 settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/><circle cx="12" cy="12" r="7"/>',
 profile:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3.500"/><path d="M6 19a7 7 0 0 1 12 0"/>',out:'<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>'};
 const svg=k=>`<svg class="nav-ico" viewBox="0 0 24 24">${icons[k]}</svg>`;
-const superMenu=[["dashboard","Dashboard"],["orgs","Chamas & Saccos"],["register","Client Registration"],["chairmen","Client Accounts"],["subs","Subscriptions & Plans"],["sms","SMS Credits"],["usage","Platform Monitoring"],["security","Security & Access Control"],["logs","Activity & Audit Logs"],["notices","Notifications"],["support","Support Center"],["settings","System Configuration"],["profile","Super Admin Profile"]];
+const superMenu=[["dashboard","Dashboard"],["orgs","Groups & Saccos"],["register","Client Registration"],["chairmen","Client Accounts"],["subs","Subscriptions & Plans"],["sms","SMS Credits"],["usage","Platform Monitoring"],["security","Security & Access Control"],["logs","Activity & Audit Logs"],["notices","Notifications"],["support","Support Center"],["settings","System Configuration"],["profile","Super Admin Profile"]];
 let plainMenu;
 function arrangeMenu(boss){const nav=$("mainNav"),out=$("logoutBtn");
 if(!plainMenu)plainMenu={items:[...nav.children].map(b=>[b,b.innerHTML]),out:out.innerHTML,titles:{...pages}};
@@ -78,8 +79,8 @@ async function loadConfig(){if(!sb)return;const{data,error}=await sb.rpc("platfo
 if(typeof SUPERAPP!=="undefined"&&SUPERAPP&&config.logo)$("authView").querySelector(".brand-logo").src=config.logo}
 function setBrand(boss){
 const logo=boss?(config.logo||"assets/superadmin-logo.png"):"assets/sunrise360-logo.png";
-document.querySelectorAll(".side-brand img,.lh-brand img").forEach(i=>{i.src=logo;i.alt=boss?"Chamas & Saccos Super Admin":"Sunrise 360 Development Group"});
-document.querySelector(".side-brand b").textContent=boss?(config.name||"Chamas & Saccos"):"Sunrise 360";
+document.querySelectorAll(".side-brand img,.lh-brand img").forEach(i=>{i.src=logo;i.alt=boss?"Groups & Saccos Super Admin":"Sunrise 360 Development Group"});
+document.querySelector(".side-brand b").textContent=boss?(config.name||"Groups & Saccos"):"Sunrise 360";
 document.querySelector(".side-brand small").textContent=boss?"Super Admin Control Panel":"Group Management";
 document.querySelector(".owner-badge")?.remove();if(boss)document.querySelector(".side-brand").insertAdjacentHTML("beforeend",'<span class="owner-badge">Owner</span>');
 $("appView").classList.toggle("superadmin",boss);
@@ -88,20 +89,20 @@ document.querySelector(".topbar small").textContent=boss?"Platform Control":"Sun
 
 /* ---------- Super admin: platform dashboard ---------- */
 async function renderPlatform(el){
-el.innerHTML=`<div class="page-head"><div><h2>Platform Overview</h2><p>All Chamas &amp; Saccos on the platform</p></div><button class="btn outline" id="refreshStats">↻ Refresh</button></div><div id="platform"><div class="panel">Loading…</div></div>`;
+el.innerHTML=`<div class="page-head"><div><h2>Platform Overview</h2><p>All Groups &amp; Saccos on the platform</p></div><button class="btn outline" id="refreshStats">↻ Refresh</button></div><div id="platform"><div class="panel">Loading…</div></div>`;
 $("refreshStats").onclick=()=>render();
 const box=$("platform"),t0=Date.now();
 const[stats,accounts]=await Promise.all([sb.rpc("platform_stats"),adminCall({action:"list"}).then(()=>true,()=>false)]);
 if(!box.isConnected)return;
 const d=stats.data,ms=Date.now()-t0;
 const card=(icon,tone,label,value,note)=>`<div class="stat"><i class="ico ${tone}">${icon}</i><strong>${value}</strong><small>${label}</small><em>${note||""}</em></div>`;
-const list=(title,rows)=>`<div class="panel"><h3>${title}</h3>${rows.length?rows.map(r=>`<div class="p-row"><span><b>${esc(r.name)}</b><small>${r.kind==="sacco"?"Sacco":"Chama"}</small></span><small>${r.at?new Date(r.at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"—"}</small></div>`).join(""):'<p class="p-none">None yet</p>'}</div>`;
+const list=(title,rows)=>`<div class="panel"><h3>${title}</h3>${rows.length?rows.map(r=>`<div class="p-row"><span><b>${esc(r.name)}</b><small>${r.kind==="sacco"?"Sacco":"Group"}</small></span><small>${r.at?new Date(r.at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"—"}</small></div>`).join(""):'<p class="p-none">None yet</p>'}</div>`;
 const health=(label,ok,note)=>`<div class="p-row"><span><i class="dot ${ok?"ok":"bad"}"></i>${label}</span><small>${note}</small></div>`;
 const healthPanel=`<div class="panel"><h3>System health</h3>${health("Internet",navigator.onLine,navigator.onLine?"Connected":"Offline")}${health("Database",!!d,d?"Connected · "+ms+" ms":"Not responding")}${health("Account service",accounts,accounts?"Connected":"Not responding")}<div class="p-row"><span>App version</span><small>${esc(window.SUNRISE_VERSION||"—")}</small></div></div>`;
 if(!d){box.innerHTML=`<div class="panel"><b>Could not load platform figures.</b><p class="p-none">${stats.error?.code==="PGRST202"?"Run supabase/dashboard.sql in the Supabase SQL Editor, then tap Refresh.":esc(stats.error?.message||"")}</p></div>${healthPanel}`;return}
 const max=Math.max(1,...d.monthly.map(m=>m.n));
-box.innerHTML=`<div class="stats">${card("▦","c1","Total Chamas & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
-<div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Chama &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
+box.innerHTML=`<div class="stats">${card("▦","c1","Total Groups & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
+<div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Group &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
 <div class="p-grid three">${list("Newest registrations",d.newest)}${list("Recently activated",d.activated)}${list("Recently suspended",d.stopped)}</div>`}
 function setRole(r){window.SUNRISE_ROLE=r;setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navSms").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin");$("navLogs").classList.toggle("hidden",r!=="super_admin");$("navNotices").classList.toggle("hidden",r!=="super_admin");$("navProfile").classList.toggle("hidden",r!=="super_admin");$("navRegister").classList.toggle("hidden",r!=="super_admin");arrangeMenu(r==="super_admin")}
 function setOrg(me){const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
@@ -140,14 +141,14 @@ if(p!==$("confirmPass").value)return toast("The two passwords do not match.");
 const weak=passwordProblem(p);if(weak)return toast(weak);
 b.disabled=true;try{const email=user.email;await adminCall({action:"set_password",password:p});const{error}=await sb.auth.signInWithPassword({email,password:p});if(error)throw error;$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("loginForm").classList.remove("hidden");toast("Password saved");await enter()}catch(x){toast(x.message)}b.disabled=false};
 
-/* ---------- Super admin: Chamas & Saccos ---------- */
+/* ---------- Super admin: Groups & Saccos ---------- */
 let orgFilter="all",orgQuery="";
 async function rpc(name,args){const{data,error}=await sb.rpc(name,args);if(error)throw new Error(error.code==="PGRST202"?"This needs the next SQL batch in Supabase.":error.message);return data}
 const day=d=>d?new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"—";
-const kindName=k=>k==="sacco"?"Sacco":"Chama";
+const kindName=k=>k==="sacco"?"Sacco":"Group";
 const adminNames=o=>o.admins.map(a=>a.name||a.email).join(", ")||"Not assigned";
 async function renderOrgs(el){
-el.innerHTML=`<div class="page-head"><div><h2>Chamas &amp; Saccos</h2><p>All organizations on the platform</p></div><div class="head-actions"><button class="btn solid" data-new="chama">＋ Register Chama</button><button class="btn solid" data-new="sacco">＋ Register Sacco</button></div></div><div class="stats" id="orgStats"></div><div class="panel org-panel"><div class="toolbar"><input id="orgSearch" type="search" placeholder="Search by name or administrator…" autocomplete="off"><div class="chips" id="orgChips"></div></div><div id="orgTable">Loading…</div></div>`;
+el.innerHTML=`<div class="page-head"><div><h2>Groups &amp; Saccos</h2><p>All organizations on the platform</p></div><div class="head-actions"><button class="btn solid" data-new="chama">＋ Register Group</button><button class="btn solid" data-new="sacco">＋ Register Sacco</button></div></div><div class="stats" id="orgStats"></div><div class="panel org-panel"><div class="toolbar"><input id="orgSearch" type="search" placeholder="Search by name or administrator…" autocomplete="off"><div class="chips" id="orgChips"></div></div><div id="orgTable">Loading…</div></div>`;
 el.querySelectorAll("[data-new]").forEach(b=>b.onclick=()=>openOrg(null,b.dataset.new));
 const box=$("orgTable");let all;
 try{all=await rpc("org_list")}catch(x){box.textContent=x.message;return}
@@ -172,7 +173,7 @@ $("addAdmin").onclick=()=>openChair(o.id);$("editOrg").onclick=()=>openOrg(o)}
 function openOrg(o,kind){
 const v=o||{name:"",kind,plan:config.default_plan||"Free",phone:"",email:"",location:""};
 const opt=(list,cur)=>list.map(([k,l])=>`<option value="${esc(k)}"${k===cur?" selected":""}>${esc(l)}</option>`).join("");
-showModal(o?"Edit organization":"Register "+kindName(kind),`<div class="form-grid"><label>Name<input name="name" required value="${esc(v.name)}"></label><label>Type<select name="kind">${opt([["chama","Chama"],["sacco","Sacco"]],v.kind)}</select></label><label>Service plan<select name="plan">${opt([...new Set(["Free","Basic","Premium","Enterprise",v.plan])].map(p=>[p,p]),v.plan)}</select></label><label>Phone<input name="phone" type="tel" value="${esc(v.phone)}"></label><label>Email<input name="email" type="email" value="${esc(v.email)}"></label><label>Location<input name="location" value="${esc(v.location)}"></label></div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">${o?"Save changes":"Register"}</button></div>`);
+showModal(o?"Edit organization":"Register "+kindName(kind),`<div class="form-grid"><label>Name<input name="name" required value="${esc(v.name)}"></label><label>Type<select name="kind">${opt([["chama","Group"],["sacco","Sacco"]],v.kind)}</select></label><label>Service plan<select name="plan">${opt([...new Set(["Free","Basic","Premium","Enterprise",v.plan])].map(p=>[p,p]),v.plan)}</select></label><label>Phone<input name="phone" type="tel" value="${esc(v.phone)}"></label><label>Email<input name="email" type="email" value="${esc(v.email)}"></label><label>Location<input name="location" value="${esc(v.location)}"></label></div><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">${o?"Save changes":"Register"}</button></div>`);
 $("cancelForm").onclick=closeModal;
 $("recordForm").onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),b=e.target.querySelector(".solid");b.disabled=true;
 try{await rpc("org_save",{p_id:o?o.id:null,p_name:d.name,p_kind:d.kind,p_plan:d.plan,p_phone:d.phone,p_email:d.email,p_location:d.location});closeModal();render();toast(o?"Changes saved":"Registered. It is pending until you activate it.")}catch(x){toast(x.message);b.disabled=false}}}
@@ -186,11 +187,11 @@ const kes=n=>"KES "+Number(n||0).toLocaleString("en-KE");
 const isExpired=o=>!!o.sub_expiry&&o.sub_expiry<new Date().toLocaleDateString("en-CA");
 const opts=(list,cur)=>list.map(v=>`<option${v===cur?" selected":""}>${esc(v)}</option>`).join("");
 async function renderSms(el){
-el.innerHTML=`<div class="page-head"><div><h2>SMS Credits</h2><p>Top up each chama. One text uses 2 credits.</p></div><button class="btn outline" id="smsRefresh">Refresh</button></div><div id="smsBox"><div class="panel">Loading…</div></div>`;
+el.innerHTML=`<div class="page-head"><div><h2>SMS Credits</h2><p>Top up each group. One text uses 2 credits.</p></div><button class="btn outline" id="smsRefresh">Refresh</button></div><div id="smsBox"><div class="panel">Loading…</div></div>`;
 const box=$("smsBox");let d;
 try{d=await rpc("sms_overview")}catch(x){box.innerHTML=`<div class="panel">${esc(x.message)}</div>`;return}
 if(!box.isConnected)return;
-box.innerHTML=`<div class="panel org-panel"><h3>Chamas</h3><div class="table-wrap"><table class="org-table"><thead><tr><th>Organization</th><th>Status</th><th>Credits</th><th>Texts sent</th><th>Waiting</th><th>Actions</th></tr></thead><tbody>${d.orgs.map(o=>`<tr><td><b>${esc(o.name)}</b></td><td><span class="badge s-${o.status}">${o.status}</span></td><td><b>${o.credits}</b>${o.credits<10?' <span class="badge s-deactivated">Low</span>':""}</td><td>${o.sent}</td><td>${o.queued}</td><td><button class="btn solid" data-topup="${esc(o.id)}">Add credits</button></td></tr>`).join("")}</tbody></table></div></div>
+box.innerHTML=`<div class="panel org-panel"><h3>Groups</h3><div class="table-wrap"><table class="org-table"><thead><tr><th>Organization</th><th>Status</th><th>Credits</th><th>Texts sent</th><th>Waiting</th><th>Actions</th></tr></thead><tbody>${d.orgs.map(o=>`<tr><td><b>${esc(o.name)}</b></td><td><span class="badge s-${o.status}">${o.status}</span></td><td><b>${o.credits}</b>${o.credits<10?' <span class="badge s-deactivated">Low</span>':""}</td><td>${o.sent}</td><td>${o.queued}</td><td><button class="btn solid" data-topup="${esc(o.id)}">Add credits</button></td></tr>`).join("")}</tbody></table></div></div>
 <div class="panel org-panel"><h3>Recent top ups</h3>${d.ledger.length?`<div class="table-wrap"><table class="org-table"><thead><tr><th>Date</th><th>Organization</th><th>Credits</th><th>Note</th></tr></thead><tbody>${d.ledger.map(r=>`<tr><td>${esc(new Date(r.at).toLocaleString())}</td><td>${esc(r.name)}</td><td>${r.change>0?"+":""}${r.change}</td><td>${esc(r.note||r.reason)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="p-none">No top ups yet.</p>'}</div>`;
 $("smsRefresh").onclick=()=>renderSms(el);
 box.onclick=e=>{const b=e.target.closest("[data-topup]");if(!b)return;const o=d.orgs.find(x=>x.id===b.dataset.topup);if(!o)return;
@@ -375,9 +376,9 @@ area.onclick=e=>{const b=e.target.closest("[data-read]");if(!b)return;read.push(
 $("pageContent").before(area)}
 
 /* ---------- Super admin: notifications ---------- */
-const noticeKinds={"Announcement":["",""],"System update":["System update","A new version of the app is available. Open the app and tap Update now."],"Maintenance":["Scheduled maintenance","The system will be under maintenance on [date] from [time] to [time]. Please save your work before then."],"Subscription reminder":["Your subscription is expiring","Your subscription is about to expire. Please renew it to keep using the system."],"Account activation":["Your account is active","Your account has been activated. Open the Chamas & Saccos app and sign in."],"Password reset":["Your password was reset","Your password has been reset. You will receive a temporary password separately."]};
+const noticeKinds={"Announcement":["",""],"System update":["System update","A new version of the app is available. Open the app and tap Update now."],"Maintenance":["Scheduled maintenance","The system will be under maintenance on [date] from [time] to [time]. Please save your work before then."],"Subscription reminder":["Your subscription is expiring","Your subscription is about to expire. Please renew it to keep using the system."],"Account activation":["Your account is active","Your account has been activated. Open the Groups & Saccos app and sign in."],"Password reset":["Your password was reset","Your password has been reset. You will receive a temporary password separately."]};
 async function renderNotices(el){
-el.innerHTML=`<div class="page-head"><div><h2>Notifications &amp; Communication</h2><p>Messages to Chama and Sacco administrators</p></div></div><div id="noticeBox"><div class="panel">Loading…</div></div>`;
+el.innerHTML=`<div class="page-head"><div><h2>Notifications &amp; Communication</h2><p>Messages to Group and Sacco administrators</p></div></div><div id="noticeBox"><div class="panel">Loading…</div></div>`;
 const box=$("noticeBox");let d;
 try{d=await rpc("notice_overview")}catch(x){box.innerHTML=`<div class="panel">${esc(x.message)}</div>`;return}
 if(!box.isConnected)return;
@@ -450,7 +451,7 @@ const text=(n,l,v,extra="")=>`<label>${l}<input name="${n}" value="${esc(v??"")}
 const check=(n,l,v)=>`<label class="check"><input type="checkbox" name="${n}"${v?" checked":""}> ${l}</label>`;
 const row=(l,ok,note)=>`<div class="p-row"><span><i class="dot ${ok?"ok":"bad"}"></i>${l}</span><small>${note}</small></div>`;
 box.innerHTML=`<form id="configForm"><div class="p-grid three">
-<div class="panel"><h3>Name &amp; logo</h3>${text("name","Platform name",config.name||"Chamas & Saccos")}<label>Platform logo<input type="file" name="logo" accept="image/*"></label><img class="logo-preview" id="logoPreview" alt="Platform logo" src="${esc(logo||"assets/superadmin-logo.png")}">${text("support_email","Support email",config.support_email,'type="email"')}${text("support_phone","Support phone",config.support_phone,'type="tel"')}</div>
+<div class="panel"><h3>Name &amp; logo</h3>${text("name","Platform name",config.name||"Groups & Saccos")}<label>Platform logo<input type="file" name="logo" accept="image/*"></label><img class="logo-preview" id="logoPreview" alt="Platform logo" src="${esc(logo||"assets/superadmin-logo.png")}">${text("support_email","Support email",config.support_email,'type="email"')}${text("support_phone","Support phone",config.support_phone,'type="tel"')}</div>
 <div class="panel"><h3>Password policy</h3>${text("min_length","Minimum length",config.min_length||8,'type="number" min="8" max="64"')}${check("need_upper","Require a capital letter",config.need_upper)}${check("need_number","Require a number",config.need_number)}<h3>Default account settings</h3>${text("temp_days","Temporary password lasts (days)",config.temp_days||7,'type="number" min="1" max="30"')}<label>Default role<select name="default_role">${opts(["Chairman","Secretary","Treasurer"],config.default_role||"Chairman")}</select></label><label>Default plan<select name="default_plan">${opts(["Free","Basic","Premium","Enterprise"],config.default_plan||"Free")}</select></label></div>
 <div class="panel"><h3>Maintenance mode</h3>${check("maintenance","Turn on maintenance mode",config.maintenance)}<p class="p-none">Clients are signed out and blocked. You keep access.</p><label>Message to clients<textarea name="maintenance_message" rows="3">${esc(config.maintenance_message||"")}</textarea></label></div></div>
 <button class="btn solid">Save settings</button></form>
@@ -492,7 +493,7 @@ $("closeView").onclick=closeModal;
 const box=$("logins");try{const l=await rpc("client_logins",{p_email:c.email});box.innerHTML=l.length?l.map(x=>`<p class="d-row"><span>${esc(x.device)}</span><b>${when(x.at)}</b></p>`).join(""):'<p class="p-none">No sign-ins recorded yet.</p>'}catch(x){box.textContent=x.message}}
 async function openChair(orgId){
 let orgs;try{orgs=await rpc("org_list")}catch(x){return toast(x.message)}
-if(!orgs.length)return toast("Register a Chama or Sacco first.");
+if(!orgs.length)return toast("Register a Group or Sacco first.");
 showModal("Register client administrator",`<div class="form-grid"><label>Organization<select name="org" required>${orgs.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}${o.status==="active"?"":" ("+o.status+")"}</option>`).join("")}</select></label><label>Account role<select name="role">${opts(["Chairman","Secretary","Treasurer"],config.default_role||"Chairman")}</select></label><label>Full name<input name="name" required></label><label>Email address<input name="email" type="email" required></label><label>Phone number<input name="phone" type="tel" required></label></div><p class="p-none">The organization must be Active before the client can sign in.</p><div class="modal-actions"><button type="button" class="btn outline" id="cancelForm">Cancel</button><button class="btn solid">Generate temporary password</button></div>`);
 $("cancelForm").onclick=closeModal;
 const f=$("recordForm");if(typeof orgId==="string")f.elements.org.value=orgId;
@@ -501,7 +502,7 @@ try{const r=await adminCall({action:"create",name:d.name,email:d.email});
 try{await rpc("client_setup",{p_email:r.email,p_org:d.org,p_role:d.role,p_phone:d.phone})}catch(x){toast("Account made but details not saved: "+x.message)}
 render();showTemp({...r,name:d.name,phone:d.phone,org:orgs.find(o=>o.id===d.org)?.name})}catch(x){toast(x.message);b.disabled=false}}}
 function showTemp({email,password,name,phone,org}){
-const msg=`Hello ${name||""},\n\nYour ${org||"Chama/Sacco"} account is ready.\nEmail: ${email}\nTemporary password: ${password}\n\nOpen the Chamas & Saccos app, sign in, then create your own password. The temporary password expires in ${config.temp_days||7} days.`;
+const msg=`Hello ${name||""},\n\nYour ${org||"Group/Sacco"} account is ready.\nEmail: ${email}\nTemporary password: ${password}\n\nOpen the Groups & Saccos app, sign in, then create your own password. The temporary password expires in ${config.temp_days||7} days.`;
 let digits=String(phone||"").replace(/\D/g,"");if(digits.startsWith("0"))digits="254"+digits.slice(1);
 showModal("Login credentials",`<p>The password is shown only now.</p><p>Email: <b>${esc(email)}</b></p><p>Temporary password: <b class="temp-pass">${esc(password)}</b></p><div class="modal-actions"><button type="button" class="btn outline" id="mailTemp">Send by email</button>${digits?'<button type="button" class="btn outline" id="waTemp">Send by WhatsApp</button>':""}<button type="button" class="btn outline" id="copyTemp">Copy</button><button type="button" class="btn solid" id="doneTemp">Done</button></div>`);
 $("mailTemp").onclick=()=>{location.href=`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Your account login")}&body=${encodeURIComponent(msg)}`};
@@ -532,13 +533,13 @@ else if(active==="logs")renderLogs(el);
 else if(active==="notices")renderNotices(el);
 else if(active==="support")renderSupport(el);
 else if(active==="profile")renderProfile(el);
-else if(active==="register"){el.innerHTML=`<div class="page-head"><div><h2>Chama Registration</h2><p>Create a login for a Chama administrator</p></div></div><div class="panel"><p class="p-none">1. Register the organization under Chamas &amp; Saccos and activate it.<br>2. Register its administrator here.<br>3. Send them the temporary password.</p><button class="btn solid" id="startRegister">＋ Register client administrator</button></div>`;$("startRegister").onclick=()=>openChair()}
+else if(active==="register"){el.innerHTML=`<div class="page-head"><div><h2>Group Registration</h2><p>Create a login for a Group administrator</p></div></div><div class="panel"><p class="p-none">1. Register the organization under Groups &amp; Saccos and activate it.<br>2. Register its administrator here.<br>3. Send them the temporary password.</p><button class="btn solid" id="startRegister">＋ Register client administrator</button></div>`;$("startRegister").onclick=()=>openChair()}
 else if(active==="settings"&&boss)renderConfig(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
-else el.innerHTML=`<div class="panel"><h2>${boss?"Chamas &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
+else el.innerHTML=`<div class="panel"><h2>${boss?"Groups &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
 if(active==="reports"&&sb&&!demo&&!boss)reportsPanel(sb,el,toast,records.members,[["No.","Member","Contributions after deductions","Loan balance"],...members().map(m=>[m.member_no,m.name,memberTotal(m)+sum(records.contributions.filter(c=>c.member_id===m.id)),m.loan])]);
-if(active==="loans"&&sb&&!demo&&!boss)loanRequests(sb,el,toast);
+if(active==="loans"&&sb&&!demo&&!boss){loanRequests(sb,el,toast);if(window.SUNRISE_ROLE==="chairman")loanApprovals(sb,el,toast)}
 if(active==="transactions"&&sb&&!demo&&!boss)paymentRequests(sb,el,toast);
 if(active==="dashboard"&&sb&&!demo&&!boss){announcementAdmin(sb,el,toast);meetingAdmin(sb,el,toast);requestAdmin(sb,el,toast);if(window.SUNRISE_ROLE==="chairman"){minutesPanel(sb,el,toast,"chairman");recordsPanel(sb,el,toast,"documents",false);recordsPanel(sb,el,toast,"letters",false);attendancePanel(sb,el,toast,false);eventsPanel(sb,el,toast,"chairman");electionsPanel(sb,el,toast,"chairman");auditPanel(sb,el)}}
 if(active==="register"&&sb&&!demo&&boss)memberRegister(sb,el);
