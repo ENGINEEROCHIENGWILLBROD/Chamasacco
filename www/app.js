@@ -474,7 +474,14 @@ if(!sb||demo||window.SUNRISE_ROLE!=="chairman")return;
 const{data:org,error}=await sb.rpc("my_org");
 if(active!=="users"||!el.isConnected)return;
 if(error||!org)return toast(error?error.message:"No group is assigned to your account.");
-memberRegister(sb,el,org)}
+const list=document.createElement("div");list.className="panel";list.innerHTML="<h3>Registered members</h3><div>Loading…</div>";
+const body=list.lastElementChild;
+const load=async()=>{const{data,error}=await sb.rpc("chairman_users");
+body.innerHTML=error?`<p class="p-none">${esc(error.message)}</p>`:data.length?data.map(m=>`<p class="d-row"><span>${esc(m.name)}<br><small>${esc(m.phone)}</small></span><b style="color:${m.signed_in?"#047857":"#b45309"}">${m.signed_in?"✓ Successful":"Awaiting first login"}</b></p>`).join(""):'<p class="p-none">No members registered yet.</p>'};
+await memberRegister(sb,el,org,load);
+if(active!=="users"||!el.isConnected)return;
+el.append(list);load();
+const timer=setInterval(()=>{if(active!=="users"||!list.isConnected||window.SUNRISE_ROLE!=="chairman")return clearInterval(timer);load()},20000)}
 async function renderChairmen(el){
 el.innerHTML=`<div class="page-head"><div><h2>Client accounts</h2><p>Register client administrators and issue their logins.</p></div><button class="btn solid" id="addChair">＋ Register client administrator</button></div><div class="panel org-panel"><div class="toolbar"><input id="clientSearch" type="search" placeholder="Search by name, email or organization…" autocomplete="off"></div><div id="chairList">Loading…</div></div>`;
 $("addChair").onclick=()=>openChair();

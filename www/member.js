@@ -93,7 +93,7 @@ if(error||!box.isConnected)return;
 box.innerHTML=`<div class="panel"><h3>Member requests</h3>${data.map(r=>`<form class="form-grid" data-id="${r.id}"><p><b>${esc(r.members?.name)}</b> ${esc(r.members?.phone)} · ${topics[r.kind]}<br>${esc(r.message)}</p><label>Reply<textarea name="reply" maxlength="1000" required></textarea></label><button class="btn solid">Reply and close</button></form>`).join("")||"<p>No open requests.</p>"}</div>`;
 box.querySelectorAll("form").forEach(f=>f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;const r=await sb.from("member_requests").update({reply:new FormData(f).get("reply"),status:"closed"}).eq("id",f.dataset.id);if(r.error){b.disabled=false;return toast(r.error.message)}toast("Reply sent");box.remove();requestAdmin(sb,el,toast,who)})}
 export const loginId=v=>{const t=v.trim(),m=t.replace(/[\s+-]/g,"").match(/^(?:254|0)?([17]\d{8})$/);return m?"254"+m[1]+"@member.sunrise360developmentgroup.co.ke":t};
-export async function memberRegister(sb,el,orgId){const box=document.createElement("div");el.appendChild(box);
+export async function memberRegister(sb,el,orgId,onSaved){const box=document.createElement("div");el.appendChild(box);
 if(!box.isConnected)return;
 box.innerHTML=`<div class="panel"><h3>Add member</h3><form class="form-grid"><input type="hidden" name="org_id" value="${esc(orgId)}"><label>Full name<input name="name" required></label><label>ID number<input name="id_number" inputmode="numeric" required></label><label>Mobile number<input name="phone" type="tel" required></label><label>Area<input name="area" required></label><label>Email (optional)<input name="email" type="email"></label><label class="check"><input type="checkbox" name="reset"> Reset password if this member already has a login</label><button class="btn solid">Save</button></form><p role="status" style="font-size:1.1em"></p></div>`;
 const f=box.querySelector("form"),out=box.querySelector("[role=status]");
@@ -111,7 +111,7 @@ try{const h=await fetch(supabaseConfig.url+"/functions/v1/member-accounts",{meth
 r=await h.json();if(!h.ok)throw new Error(r.error||r.message||"Error "+h.status)}finally{clearTimeout(timer)}}
 catch(x){console.error("member-accounts",x);b.disabled=false;if(x.name==="AbortError")keep("No reply after 30 seconds. Try signing in with this password to check it.");else note("Not saved, so no password was set: "+x.message);return}
 b.disabled=false;
-f.reset();out.innerHTML=`${r.reset?"Password reset.":"Member saved."}<br>Login: <b>${esc(r.login)}</b><br>Temporary password: <b>${esc(r.password)}</b><br><small>Copy it now; it is not shown again.</small>`}}
+f.reset();onSaved?.();out.innerHTML=`${r.reset?"Password reset.":"Member saved."}<br>Login: <b>${esc(r.login)}</b><br>Temporary password: <b>${esc(r.password)}</b><br><small>Copy it now; it is not shown again.</small>`}}
 function firstPassword(sb){hideMember();document.getElementById("authView").classList.add("hidden");
 const el=document.createElement("main");el.id="memberView";el.style.cssText="max-width:420px;margin:0 auto;padding:16px";
 el.innerHTML=`<div class="panel"><h3>Create your permanent password</h3><form class="form-grid"><label>New password<input name="a" type="password" minlength="8" autocomplete="new-password" required></label><label>Repeat password<input name="b" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn solid">Save password</button></form><p role="status"></p></div>`;
