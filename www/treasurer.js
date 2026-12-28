@@ -5,7 +5,7 @@ import{auditPanel}from"./events.js";
 import{moneyPage}from"./money.js";
 import{cashPage}from"./cashbook.js";
 import{finesPage}from"./fines.js";
-const PAGES=[["dashboard","Dashboard"],["contributions","Contributions"],["loans","Loans & Repayments"],["withdrawal","Withdrawals"],["expense","Expenses"],["fines","Fines & Penalties"],["cash","Cashbook & Bank"],["audit","Audit & History"],["settings","Settings"]];
+const PAGES=[["dashboard","Dashboard"],["contributions","Contributions"],["loans","Loans & Repayments"],["withdrawal","Withdrawals"],["expense","Expenses"],["fines","Fines & Penalties"],["dividend","Dividends"],["cash","Cashbook & Bank"],["audit","Audit & History"],["settings","Settings"]];
 const CATS=["Monthly","Special","Development","Welfare","Registration fee"],METHODS=["Cash","M-Pesa","Bank"];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const kes=n=>"KES "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
@@ -34,7 +34,7 @@ if(error){el.innerHTML=`<p>Could not load: ${esc(error.message)}</p>`;return}
 const total=(f,a)=>a.reduce((n,x)=>n+Number(x[f]||0),0),active=d.members.filter(m=>m.status!=="left");
 const missing=d.expected?active.filter(m=>Number(m.this_month)<Number(d.expected)):[];
 if(page==="loans")return loansPage(sb,el,toast,d.members,ctx.render);
-if(page==="withdrawal"||page==="expense")return moneyPage(sb,el,toast,page,d.members,ctx.render);
+if(["withdrawal","expense","dividend"].includes(page))return moneyPage(sb,el,toast,page,d.members,ctx.render);
 if(page==="fines")return finesPage(sb,el,toast,d.members);
 if(page==="cash")return cashPage(sb,el,toast);
 if(page==="dashboard"){const{data:book}=await sb.rpc("tr_cashbook");const{data:x}=await sb.rpc("tr_money");if(x)d.members.forEach(m=>m.savings=x.savings[m.id]);
