@@ -89,3 +89,9 @@ label.check{display:flex;align-items:center;gap:8px;margin:8px 0}label.check inp
 .otherorg .stats .stat:nth-child(2){background:#e3b62f;color:#2b2200}
 .otherorg .stats .stat:nth-child(4){background:#b33626}
 .otherorg .btn.solid{background:#08522f}
+
+/* Secretary and Treasurer: long menu scrolls, Sign out stays visible */
+.secretary .sidebar{overflow-y:auto;position:sticky;top:0;height:100vh;height:100dvh;align-self:flex-start}
+.secretary .sidebar>*{flex-shrink:0}
+.secretary .logout{position:sticky;bottom:0;background:#101233}
+@media(max-width:900px){.secretary .sidebar{position:fixed;height:auto;align-self:auto}}
