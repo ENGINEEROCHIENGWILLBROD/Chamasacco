@@ -9,7 +9,7 @@ const sum=a=>a.reduce((n,x)=>n+Number(x.amount),0);
 export async function cashPage(sb,el,toast){
 el.innerHTML="<p>Loading…</p>";
 const{data:d,error}=await sb.rpc("tr_cashbook");
-if(error){el.innerHTML="<p>Not available yet. Run treasurer-4.sql in Supabase.</p>";return}
+if(error){el.innerHTML="<p>This section is not set up yet.</p>";return}
 el.innerHTML=`<h2>Cashbook, Bank & M-Pesa</h2><div class="stats">${[...ACCTS,""].map(a=>`<div class="stat"><small>${a||"No account chosen"}</small><strong>${kes(sum(d.filter(x=>x.account===a)))}</strong></div>`).join("")}</div>
 <div class="panel"><h3>Opening balance or transfer</h3><form class="form-grid"><label>From<select name="from"><option value="">Opening balance</option>${opts(ACCTS)}</select></label><label>To<select name="to">${opts(ACCTS)}</select></label><label>Amount (KES)<input name="amount" type="number" step="0.01" required></label><label>Date<input name="date" type="date" value="${today()}" max="${today()}" required></label><label>Note or reference<input name="note" maxlength="300"></label><button class="btn solid">Save</button></form></div>
 <div class="panel"><h3>Cashbook</h3><label>Account<select data-a><option value="">All</option>${opts(ACCTS)}</select></label><label>From<input data-from type="date"></label><label>To<input data-to type="date"></label><label><input data-un type="checkbox"> Unmatched only</label><p data-sum></p><button class="btn outline" data-f="pdf">PDF</button> <button class="btn outline" data-f="xlsx">Excel</button><div data-list></div></div>`;

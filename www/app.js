@@ -44,9 +44,9 @@ if(String(input?.url||input).includes("/rpc/log_usage"))return fetch(input,init)
 try{const r=await fetch(input,init);addUsage(1,r.ok?0:1);return r}catch(e){addUsage(1,1);throw e}}
 async function flushUsage(){if(!sb||!user||demo)return;try{const[r,f]=JSON.parse(localStorage.getItem(usageKey)||"[0,0]");if(!r)return;const{error}=await sb.rpc("log_usage",{p_requests:r,p_failed:f});if(!error)addUsage(-r,-f)}catch{}}
 async function initSupabase(){const{url,anonKey}=supabaseConfig;if(!url||url.startsWith("PASTE_")||anonKey.startsWith("PASTE_"))return;try{const{createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");/* The browser lock can stick and leave requests waiting for ever, so run without it */
-sb=createClient(url,anonKey,{global:{fetch:trackedFetch},auth:{lock:(name,wait,fn)=>fn()}});setInterval(flushUsage,60000);sb.auth.onAuthStateChange((_event,session)=>setTimeout(()=>{if(demo)return;const u=session?.user||null;if(u){if(user?.id!==u.id){user=u;enter().catch(err=>{console.error(err);user=null;toast("Could not open the app: "+err.message)})}}else showLogin()},0))}catch(e){console.error(e);toast("Could not reach Supabase. Check internet, or use the demo preview.")}}initSupabase();
+sb=createClient(url,anonKey,{global:{fetch:trackedFetch},auth:{lock:(name,wait,fn)=>fn()}});setInterval(flushUsage,60000);sb.auth.onAuthStateChange((_event,session)=>setTimeout(()=>{if(demo)return;const u=session?.user||null;if(u){if(user?.id!==u.id){user=u;enter().catch(err=>{console.error(err);user=null;toast("Could not open the app: "+err.message)})}}else showLogin()},0))}catch(e){console.error(e);toast("Could not connect. Check your internet, or use the demo preview.")}}initSupabase();
 
-$("loginForm").onsubmit=async e=>{e.preventDefault();if(!sb)return toast("Supabase is not connected. Add Supabase settings, or use the demo preview.");demo=false;const btn=e.target.querySelector("button");btn.disabled=true;btn.textContent="Signing in…";try{const{error}=await Promise.race([sb.auth.signInWithPassword({email:loginId($("email").value),password:$("password").value}),new Promise((_,no)=>setTimeout(()=>no(new Error("No reply after 30 seconds. Check your internet, close the app and try again.")),30000))]);if(error){if(/invalid login/i.test(error.message))sb.rpc("log_failed_login",{p_email:$("email").value}).then(()=>{},()=>{});throw error}sb.rpc("record_login",{p_device:/Electron/.test(navigator.userAgent)?"Windows app":/Android/.test(navigator.userAgent)?"Android":"Web browser"}).then(()=>{},()=>{})}catch(x){toast(x.message)}finally{btn.disabled=false;btn.textContent="Sign in"}};
+$("loginForm").onsubmit=async e=>{e.preventDefault();if(!sb)return toast("The service is not connected. Contact the administrator.");demo=false;const btn=e.target.querySelector("button");btn.disabled=true;btn.textContent="Signing in…";try{const{error}=await Promise.race([sb.auth.signInWithPassword({email:loginId($("email").value),password:$("password").value}),new Promise((_,no)=>setTimeout(()=>no(new Error("No reply after 30 seconds. Check your internet, close the app and try again.")),30000))]);if(error){if(/invalid login/i.test(error.message))sb.rpc("log_failed_login",{p_email:$("email").value}).then(()=>{},()=>{});throw error}sb.rpc("record_login",{p_device:/Electron/.test(navigator.userAgent)?"Windows app":/Android/.test(navigator.userAgent)?"Android":"Web browser"}).then(()=>{},()=>{})}catch(x){toast(x.message)}finally{btn.disabled=false;btn.textContent="Sign in"}};
 $("demoBtn").onclick=()=>{localStorage.setItem("sunrise360_wasDemo","1");demo=true;user={email:"Demo administrator"};showApp()};
 $("logoutBtn").onclick=async()=>{localStorage.removeItem("sunrise360_wasDemo");if(sb&&!demo)await sb.auth.signOut();demo=false;showLogin()};
 $("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
@@ -99,7 +99,7 @@ const card=(icon,tone,label,value,note)=>`<div class="stat"><i class="ico ${tone
 const list=(title,rows)=>`<div class="panel"><h3>${title}</h3>${rows.length?rows.map(r=>`<div class="p-row"><span><b>${esc(r.name)}</b><small>${r.kind==="sacco"?"Sacco":"Group"}</small></span><small>${r.at?new Date(r.at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"—"}</small></div>`).join(""):'<p class="p-none">None yet</p>'}</div>`;
 const health=(label,ok,note)=>`<div class="p-row"><span><i class="dot ${ok?"ok":"bad"}"></i>${label}</span><small>${note}</small></div>`;
 const healthPanel=`<div class="panel"><h3>System health</h3>${health("Internet",navigator.onLine,navigator.onLine?"Connected":"Offline")}${health("Database",!!d,d?"Connected · "+ms+" ms":"Not responding")}${health("Account service",accounts,accounts?"Connected":"Not responding")}<div class="p-row"><span>App version</span><small>${esc(window.SUNRISE_VERSION||"—")}</small></div></div>`;
-if(!d){box.innerHTML=`<div class="panel"><b>Could not load platform figures.</b><p class="p-none">${stats.error?.code==="PGRST202"?"Run supabase/dashboard.sql in the Supabase SQL Editor, then tap Refresh.":esc(stats.error?.message||"")}</p></div>${healthPanel}`;return}
+if(!d){box.innerHTML=`<div class="panel"><b>Could not load platform figures.</b><p class="p-none">${stats.error?.code==="PGRST202"?"This section is not set up yet.":esc(stats.error?.message||"")}</p></div>${healthPanel}`;return}
 const max=Math.max(1,...d.monthly.map(m=>m.n));
 box.innerHTML=`<div class="stats">${card("▦","c1","Total Groups & Saccos",d.total)}${card("✓","c2","Active",d.active)}${card("⏸","c4","Suspended accounts",d.suspended)}${card("…","c3","Pending registrations",d.pending)}${card("★","c3","Client administrators",d.admins)}${card("♙","c1","Registered users",d.admins+d.members,d.admins+" admins · "+d.members+" members")}${card("＋","c2","New registrations",d.new30,"Last 30 days")}</div>
 <div class="p-grid"><div class="panel"><h3>Platform activity</h3><p class="p-none">Group &amp; Sacco registrations, last 6 months</p><div class="bars">${d.monthly.map(m=>`<div><b>${m.n}</b><i style="height:${Math.round(m.n/max*120)+3}px"></i><small>${esc(m.month)}</small></div>`).join("")}</div></div>${healthPanel}</div>
@@ -115,7 +115,7 @@ const id=user.id,key="sunrise360_role_"+id;
 const{data,error}=await sb.rpc("my_access");
 if(user?.id!==id)return;
 let me=data?.[0];
-if(error){const c=localStorage.getItem(key);me={role:c,must_change_password:false};if(error.code==="PGRST202")toast("Super admin setup is not finished. Run superadmin.sql in Supabase.")}
+if(error){const c=localStorage.getItem(key);me={role:c,must_change_password:false};if(error.code==="PGRST202")toast("Super admin setup is not finished.")}
 else if(!me){if(!SUPERAPP&&await showMember(sb))return;toast("This account has no access. Contact the super admin.");await sb.auth.signOut();return}
 else localStorage.setItem(key,me.role);
 if(SUPERAPP&&me.role!=="super_admin"){toast("This app is for the super admin only.");await sb.auth.signOut();showLogin();return}
@@ -143,7 +143,7 @@ b.disabled=true;try{const email=user.email;await adminCall({action:"set_password
 
 /* ---------- Super admin: Groups & Saccos ---------- */
 let orgFilter="all",orgQuery="";
-async function rpc(name,args){const{data,error}=await sb.rpc(name,args);if(error)throw new Error(error.code==="PGRST202"?"This needs the next SQL batch in Supabase.":error.message);return data}
+async function rpc(name,args){const{data,error}=await sb.rpc(name,args);if(error)throw new Error(error.code==="PGRST202"?"This needs a system update.":error.message);return data}
 const day=d=>d?new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"—";
 const kindName=k=>k==="sacco"?"Sacco":"Group";
 const adminNames=o=>o.admins.map(a=>a.name||a.email).join(", ")||"Not assigned";
@@ -229,7 +229,7 @@ const size=n=>n==null?"—":n<1048576?(n/1024).toFixed(0)+" KB":n<1073741824?(n/
 const num=n=>Number(n||0).toLocaleString("en-KE");
 const DB_LIMIT=500*1048576,FILE_LIMIT=1073741824;  // Supabase Free plan
 async function renderUsage(el){
-el.innerHTML=`<div class="page-head"><div><h2>Usage &amp; Monitoring</h2><p>Your Supabase database and services</p></div><button class="btn outline" id="refreshUsage">↻ Refresh</button></div><div id="usage"><div class="panel">Loading…</div></div>`;
+el.innerHTML=`<div class="page-head"><div><h2>Usage &amp; Monitoring</h2><p>Your database and services</p></div><button class="btn outline" id="refreshUsage">↻ Refresh</button></div><div id="usage"><div class="panel">Loading…</div></div>`;
 $("refreshUsage").onclick=()=>render();
 const box=$("usage");await flushUsage();const t0=Date.now();
 const[res,storage]=await Promise.all([sb.rpc("platform_usage"),sb.storage.listBuckets().then(r=>!r.error,()=>false)]);
@@ -237,7 +237,7 @@ if(!box.isConnected)return;
 const d=res.data,ms=Date.now()-t0;
 const health=(label,ok,note)=>`<div class="p-row"><span><i class="dot ${ok?"ok":"bad"}"></i>${label}</span><small>${note}</small></div>`;
 const status=extra=>`<div class="panel"><h3>Connections</h3>${health("Database",!!d,d?"Connected · "+ms+" ms":"Not responding")}${health("Storage provider",storage,storage?"Connected":"Not responding")}${extra||""}</div>`;
-if(!d){box.innerHTML=`<div class="panel">${res.error?.code==="PGRST202"?"This needs the next SQL batch in Supabase.":esc(res.error?.message||"Could not load usage.")}</div>${status()}`;return}
+if(!d){box.innerHTML=`<div class="panel">${res.error?.code==="PGRST202"?"This needs a system update.":esc(res.error?.message||"Could not load usage.")}</div>${status()}`;return}
 const now=d.months[d.months.length-1],meter=(label,used,limit)=>{const pc=used==null?0:Math.min(100,used/limit*100);return`<div class="stat"><small>${label}</small><strong>${size(used)}</strong><div class="meter"><i style="width:${pc}%;background:${pc>=90?"#ef4444":pc>=70?"#f97316":"#10b981"}"></i></div><small>${pc.toFixed(1)}% of ${size(limit)}</small></div>`};
 const card=(label,value,note)=>`<div class="stat"><small>${label}</small><strong>${value}</strong><small>${note}</small></div>`;
 const warn=[];
@@ -455,8 +455,8 @@ box.innerHTML=`<form id="configForm"><div class="p-grid three">
 <div class="panel"><h3>Password policy</h3>${text("min_length","Minimum length",config.min_length||8,'type="number" min="8" max="64"')}${check("need_upper","Require a capital letter",config.need_upper)}${check("need_number","Require a number",config.need_number)}<h3>Default account settings</h3>${text("temp_days","Temporary password lasts (days)",config.temp_days||7,'type="number" min="1" max="30"')}<label>Default role<select name="default_role">${opts(["Chairman","Secretary","Treasurer"],config.default_role||"Chairman")}</select></label><label>Default plan<select name="default_plan">${opts(["Free","Basic","Premium","Enterprise"],config.default_plan||"Free")}</select></label></div>
 <div class="panel"><h3>Maintenance mode</h3>${check("maintenance","Turn on maintenance mode",config.maintenance)}<p class="p-none">Clients are signed out and blocked. You keep access.</p><label>Message to clients<textarea name="maintenance_message" rows="3">${esc(config.maintenance_message||"")}</textarea></label></div></div>
 <button class="btn solid">Save settings</button></form>
-<div class="p-grid three"><div class="panel"><h3>Configuration status</h3>${row("Database",db,db?"Connected · "+(Date.now()-t0)+" ms":"Not responding")}${row("Supabase storage",storage,storage?"Connected":"Not responding")}</div>
-<div class="panel"><h3>Authentication &amp; email</h3>${auth?row("Public sign-up",auth.disable_signup,auth.disable_signup?"Off (recommended)":"On: turn it off")+row("Email sign-in",auth.external?.email,auth.external?.email?"Enabled":"Disabled"):row("Sign-in service",false,"Not responding")}<p class="p-none">Email sending (SMTP) is set in Supabase under Authentication &gt; Emails. Keys are never stored in the app.</p></div>
+<div class="p-grid three"><div class="panel"><h3>Configuration status</h3>${row("Database",db,db?"Connected · "+(Date.now()-t0)+" ms":"Not responding")}${row("File storage",storage,storage?"Connected":"Not responding")}</div>
+<div class="panel"><h3>Authentication &amp; email</h3>${auth?row("Public sign-up",auth.disable_signup,auth.disable_signup?"Off (recommended)":"On: turn it off")+row("Email sign-in",auth.external?.email,auth.external?.email?"Enabled":"Disabled"):row("Sign-in service",false,"Not responding")}<p class="p-none">Email sending is set up on the server. Keys are never stored in the app.</p></div>
 <div class="panel"><h3>Backup</h3><p class="p-none">Download a copy of all platform records and keep it somewhere safe. It contains personal and money data.</p><button class="btn outline" id="backupBtn">Download backup</button></div></div>`;
 const form=$("configForm"),f=form.elements;
 f.logo.onchange=async()=>{if(!f.logo.files[0])return;try{logo=await shrinkImage(f.logo.files[0]);$("logoPreview").src=logo}catch(x){toast(x.message)}};
@@ -520,7 +520,7 @@ if(digits)$("waTemp").onclick=()=>{location.href=`whatsapp://send?phone=${digits
 $("copyTemp").onclick=()=>navigator.clipboard.writeText(msg).then(()=>toast("Copied"),()=>toast("Could not copy. Write it down."));
 $("doneTemp").onclick=closeModal}
 
-async function showApp(){$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("year").textContent=new Date().getFullYear();$("connectionState").textContent=demo?"Demo preview":window.SUNRISE_ROLE==="super_admin"?"● Super Admin":"Supabase connected";await load();render()}
+async function showApp(){$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("year").textContent=new Date().getFullYear();$("connectionState").textContent=demo?"Demo preview":window.SUNRISE_ROLE==="super_admin"?"● Super Admin":"● Online";await load();render()}
 async function load(){if(demo){try{records={...records,...JSON.parse(localStorage.getItem("sunrise360_demo")||"{}")}}catch{}return}if(!sb)return;for(const k of Object.keys(records)){records[k]=[];try{for(let from=0;;from+=1000){const{data,error}=await sb.from(k).select("*").order("created_at").order("id").range(from,from+999);if(error)throw error;records[k].push(...data);if(data.length<1000)break}}catch(e){console.warn(e);toast("Could not load "+k+": "+e.message)}}}
 async function dbRun(query){const{data,error}=await query.select().single();if(error)throw error;return data}
 
@@ -548,7 +548,7 @@ else if(active==="register"){el.innerHTML=`<div class="page-head"><div><h2>Group
 else if(active==="settings"&&boss)renderConfig(el);
 else if(["contributions","loans","transactions"].includes(active))el.innerHTML=`<div class="page-head"><div><h2>${pages[active]}</h2><p>Manage group ${active} records.</p></div><button class="btn solid" data-add="${active}">＋ Add ${active.slice(0,-1)}</button></div><div class="panel">${table(active,records[active])}</div>`;
 else if(active==="reports")el.innerHTML=`<div class="page-head"><div><h2>Financial reports</h2><p>Summary of recorded activity.</p></div></div><div class="stats"><div class="stat"><small>Contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans</small><strong>${money(sum(records.loans))}</strong></div><div class="stat"><small>Other transactions</small><strong>${money(sum(records.transactions))}</strong></div><div class="stat"><small>Members</small><strong>${records.members.length}</strong></div></div><div class="panel"><button class="btn outline" id="exportCsv">Export CSV</button></div>`;
-else el.innerHTML=`<div class="panel"><h2>${boss?"Groups &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"Supabase connected"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test Supabase security policies before real financial use.</p></div>`;
+else el.innerHTML=`<div class="panel"><h2>${boss?"Groups &amp; Saccos":"Sunrise 360 Development Group"}</h2><p>${boss?"Super Admin · Lead, Manage, Grow":"Sunrise 360 Group · Together We Grow"}</p><p>Signed in: ${esc(user?.email||"Demo administrator")}</p><p>Mode: ${demo?"Demo preview — this device only":"● Online"}</p><p>App version: <b>${esc(window.SUNRISE_VERSION||"—")}</b></p><button class="btn outline" id="checkUpdate">Check for updates</button><p class="hint">Test security settings before real financial use.</p></div>`;
 if(active==="reports"&&sb&&!demo&&!boss)reportsPanel(sb,el,toast,records.members,[["No.","Member","Contributions after deductions","Loan balance"],...members().map(m=>[m.member_no,m.name,memberTotal(m)+sum(records.contributions.filter(c=>c.member_id===m.id)),m.loan])]);
 if(active==="loans"&&sb&&!demo&&!boss){loanRequests(sb,el,toast);if(window.SUNRISE_ROLE==="chairman")loanApprovals(sb,el,toast)}
 if(active==="transactions"&&sb&&!demo&&!boss)paymentRequests(sb,el,toast);
