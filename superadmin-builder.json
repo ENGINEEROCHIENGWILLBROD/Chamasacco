@@ -1,10 +1,10 @@
 {
   "appId": "org.sunrise360.superadmin",
-  "productName": "Chamas & Saccos Super Admin",
-  "artifactName": "Chamas-Saccos-Super-Admin-Setup-${version}.${ext}",
+  "productName": "Groups & Saccos Super Admin",
+  "artifactName": "Groups-Saccos-Super-Admin-Setup-${version}.${ext}",
   "extraMetadata": {
     "name": "chamas-saccos-super-admin",
-    "productName": "Chamas & Saccos Super Admin"
+    "productName": "Groups & Saccos Super Admin"
   },
   "directories": {
     "buildResources": "build",
