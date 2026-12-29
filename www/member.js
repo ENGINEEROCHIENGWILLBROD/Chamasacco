@@ -94,25 +94,41 @@ if(error||!box.isConnected)return;
 box.innerHTML=`<div class="panel"><h3>Member requests</h3>${data.map(r=>`<form class="form-grid" data-id="${r.id}"><p><b>${esc(r.members?.name)}</b> ${esc(r.members?.phone)} · ${topics[r.kind]}<br>${esc(r.message)}</p><label>Reply<textarea name="reply" maxlength="1000" required></textarea></label><button class="btn solid">Reply and close</button></form>`).join("")||"<p>No open requests.</p>"}</div>`;
 box.querySelectorAll("form").forEach(f=>f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;const r=await sb.from("member_requests").update({reply:new FormData(f).get("reply"),status:"closed"}).eq("id",f.dataset.id);if(r.error){b.disabled=false;return toast(r.error.message)}toast("Reply sent");box.remove();requestAdmin(sb,el,toast,who)})}
 export const loginId=v=>{const t=v.trim(),m=t.replace(/[\s+-]/g,"").match(/^(?:254|0)?([17]\d{8})$/);return m?"254"+m[1]+"@member.sunrise360developmentgroup.co.ke":t};
+/* The temporary password stays on screen for 1 hour, even if the page is redrawn or reloaded. Signing out removes it. */
+const TEMP="sunrise360_temp_login",HOUR=36e5;let tempTimer;
+function showTemp(){clearTimeout(tempTimer);let t;try{t=JSON.parse(sessionStorage.getItem(TEMP))}catch{}
+const out=document.querySelector("[data-temp]");
+if(t&&Date.now()>=t.until){sessionStorage.removeItem(TEMP);t=null}
+if(t)tempTimer=setTimeout(showTemp,t.until-Date.now());
+if(!out)return;
+if(!t||t.org!==out.dataset.temp){out.innerHTML="";return}
+out.innerHTML=`${esc(t.title)}<br>Login: <b>${esc(t.login)}</b><br>Temporary password: <b>${esc(t.password)}</b><br><small>${esc(t.note)} Shown for 1 hour.</small><br><button type="button" class="btn outline">Close</button>`;
+out.querySelector("button").onclick=()=>{sessionStorage.removeItem(TEMP);showTemp()}}
+function keepTemp(t){sessionStorage.setItem(TEMP,JSON.stringify(t));showTemp()}
 export async function memberRegister(sb,el,orgId,onSaved){const box=document.createElement("div");el.appendChild(box);
 if(!box.isConnected)return;
-box.innerHTML=`<div class="panel"><h3>Add member</h3><form class="form-grid"><input type="hidden" name="org_id" value="${esc(orgId)}"><label>Full name<input name="name" required></label><label>ID number<input name="id_number" inputmode="numeric" required></label><label>Mobile number<input name="phone" type="tel" required></label><label>Area<input name="area" required></label><label>Email (optional)<input name="email" type="email"></label><label class="check"><input type="checkbox" name="reset"> Reset password if this member already has a login</label><button class="btn solid">Save</button></form><p role="status" style="font-size:1.1em"></p></div>`;
+box.innerHTML=`<div class="panel"><h3>Add member</h3><form class="form-grid"><input type="hidden" name="org_id" value="${esc(orgId)}"><label>Full name<input name="name" required></label><label>ID number<input name="id_number" inputmode="numeric" required></label><label>Mobile number<input name="phone" type="tel" required></label><label>Area<input name="area" required></label><label>Email (optional)<input name="email" type="email"></label><label class="check"><input type="checkbox" name="reset"> Reset password if this member already has a login</label><button class="btn solid">Save</button></form><p role="status" style="font-size:1.1em"></p><div data-temp="${esc(orgId)}" style="font-size:1.1em"></div></div>`;
 const f=box.querySelector("form"),out=box.querySelector("[role=status]");
+showTemp();
 f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;const form=Object.fromEntries(new FormData(f));
 /* The password is made here so it can be shown at once, even if the server's reply never shows */
 form.password=Array.from(crypto.getRandomValues(new Uint8Array(10)),x=>"abcdefghjkmnpqrstuvwxyz23456789"[x%31]).join("")+"A7";
-const note=text=>{out.textContent=text};
-out.innerHTML=`Login: <b>${esc(form.phone)}</b><br>Temporary password: <b>${esc(form.password)}</b><br><small>Copy it now. Saving… it works once the save has reached the server.</small>`;
-const shown=out.innerHTML,keep=text=>{out.innerHTML=shown+"<br><b>"+esc(text)+"</b>"};
+const temp={org:String(orgId),login:form.phone,password:form.password,until:Date.now()+HOUR,title:"Saving…",note:"Copy it. It works once the save has reached the server."};
+out.textContent="";keepTemp(temp);
 /* Send directly, without the Supabase library, which may be what never answers */
 let r;try{const ref=new URL(supabaseConfig.url).hostname.split(".")[0],token=JSON.parse(localStorage.getItem("sb-"+ref+"-auth-token")||"null")?.access_token;
 if(!token)throw new Error("Please sign out, sign in and try again.");
 const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),30000);
 try{const h=await fetch(supabaseConfig.url+"/functions/v1/member-accounts",{method:"POST",signal:stop.signal,headers:{"Content-Type":"application/json",apikey:supabaseConfig.anonKey,Authorization:"Bearer "+token},body:JSON.stringify(form)});
 r=await h.json();if(!h.ok)throw new Error(r.error||r.message||"Error "+h.status)}finally{clearTimeout(timer)}}
-catch(x){console.error("member-accounts",x);b.disabled=false;if(x.name==="AbortError")keep("No reply after 30 seconds. Try signing in with this password to check it.");else note("Not saved, so no password was set: "+x.message);return}
+catch(x){console.error("member-accounts",x);b.disabled=false;
+if(x.name==="AbortError")keepTemp({...temp,title:"No reply after 30 seconds.",note:"Try signing in with this password to check it."});
+else{sessionStorage.removeItem(TEMP);showTemp();const live=document.querySelector("[data-temp]")?.previousElementSibling||out;live.textContent="Not saved, so no password was set: "+x.message}
+return}
 b.disabled=false;
-f.reset();onSaved?.();out.innerHTML=`${r.reset?"Password reset.":"Member saved."}<br>Login: <b>${esc(r.login)}</b><br>Temporary password: <b>${esc(r.password)}</b><br><small>Copy it now; it is not shown again.</small>`}}
+keepTemp({...temp,login:r.login,password:r.password,until:Date.now()+HOUR,title:r.reset?"Password reset.":"Member saved.",note:"Copy it."});
+/* f.reset is the "reset" tickbox, so call the form's own reset this way */
+HTMLFormElement.prototype.reset.call(f);onSaved?.()}}
 function firstPassword(sb){hideMember();document.getElementById("authView").classList.add("hidden");
 const el=document.createElement("main");el.id="memberView";el.style.cssText="max-width:420px;margin:0 auto;padding:16px";
 el.innerHTML=`<div class="panel"><h3>Create your permanent password</h3><form class="form-grid"><label>New password<input name="a" type="password" minlength="8" autocomplete="new-password" required></label><label>Repeat password<input name="b" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn solid">Save password</button></form><p role="status"></p></div>`;
