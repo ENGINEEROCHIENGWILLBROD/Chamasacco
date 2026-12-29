@@ -29,7 +29,7 @@ $("updBtn").onclick=function(){apply()};
 navigator.serviceWorker.register("./sw.js").then(function(reg){regRef=reg;
 if(reg.waiting&&navigator.serviceWorker.controller)offer(reg.waiting);
 reg.addEventListener("updatefound",function(){var w=reg.installing;if(w)w.addEventListener("statechange",function(){if(w.state==="installed"&&navigator.serviceWorker.controller)offer(w)})});
-function chk(){reg.update().catch(function(){})}chk();setInterval(chk,10*60*1000);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})}).catch(console.warn);
+function chk(){reg.update().catch(function(){})}chk();setInterval(chk,60*1000);window.addEventListener("focus",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})}).catch(console.warn);
 window.sunriseCheckUpdate=async function(){if(!regRef)return"unavailable";if(pending)return"available";try{await regRef.update()}catch(e){}
 for(var i=0;i<20;i++){if(pending)return"available";await sleep(400)}return"latest"};
 })();
