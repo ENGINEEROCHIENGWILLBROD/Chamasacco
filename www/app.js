@@ -478,8 +478,10 @@ if(active!=="users"||!el.isConnected)return;
 if(error||!org)return toast(error?error.message:"No group is assigned to your account.");
 const list=document.createElement("div");list.className="panel";list.innerHTML="<h3>Registered members</h3><div>Loading…</div>";
 const body=list.lastElementChild;
-const load=async()=>{const{data,error}=await sb.rpc("chairman_users");
-body.innerHTML=error?`<p class="p-none">${esc(error.message)}</p>`:data.length?data.map(m=>`<p class="d-row"><span>${esc(m.name)}<br><small>${esc(m.phone)}</small></span><b style="color:${m.signed_in?"#047857":"#b45309"}">${m.signed_in?"✓ Successful":"Awaiting first login"}</b></p>`).join(""):'<p class="p-none">No members registered yet.</p>'};
+const load=async()=>{const[users]=await Promise.all([sb.rpc("chairman_users"),loadMembers()]);if(!body.isConnected)return;
+const all=members().sort((a,b)=>a.name.localeCompare(b.name));
+body.innerHTML=all.length?all.map(m=>{const u=(users.data||[]).find(x=>x.name===m.name&&x.phone===m.phone);return`<button type="button" class="d-row" data-edit="${esc(m.id)}" style="width:100%;background:none;border:0;text-align:left;cursor:pointer;font:inherit"><span>${esc(m.name)}<br><small>${esc(m.phone)}</small></span><b style="color:${u&&!u.signed_in?"#b45309":"#047857"}">${u?u.signed_in?"✓ Successful":"Awaiting first login":"Edit ›"}</b></button>`}).join(""):'<p class="p-none">No members registered yet.</p>'};
+body.onclick=e=>{const b=e.target.closest("[data-edit]");if(b)openMember(b.dataset.edit)};
 await memberRegister(sb,el,org,load);
 if(el.isConnected&&active==="users")leaderUnlock(sb,el,el.lastElementChild,toast,load);
 if(active!=="users"||!el.isConnected)return;
@@ -532,6 +534,7 @@ $("doneTemp").onclick=closeModal}
 
 async function showApp(){$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("year").textContent=new Date().getFullYear();$("connectionState").textContent=demo?"Demo preview":window.SUNRISE_ROLE==="super_admin"?"● Super Admin":"● Online";await load();render()}
 async function load(){if(demo){try{records={...records,...JSON.parse(localStorage.getItem("sunrise360_demo")||"{}")}}catch{}return}if(!sb)return;for(const k of Object.keys(records)){records[k]=[];try{for(let from=0;;from+=1000){const{data,error}=await sb.from(k).select("*").order("created_at").order("id").range(from,from+999);if(error)throw error;records[k].push(...data);if(data.length<1000)break}}catch(e){console.warn(e);toast("Could not load "+k+": "+e.message)}}}
+async function loadMembers(){if(demo||!sb)return;try{const all=[];for(let from=0;;from+=1000){const{data,error}=await sb.from("members").select("*").order("created_at").order("id").range(from,from+999);if(error)throw error;all.push(...data);if(data.length<1000)break}records.members=all}catch(e){console.warn(e)}}
 async function dbRun(query){const{data,error}=await query.select().single();if(error)throw error;return data}
 
 /* ---------- Generic tables (contributions, loans, transactions) ---------- */
@@ -543,7 +546,7 @@ if(/^secretary$/i.test(window.SUNRISE_ROLE||"")){$("pageTitle").textContent="Sec
 if(boss&&active==="dashboard"){renderPlatform(el);return}
 if(active==="clear"){if(boss)renderClear(el,{sb,rpc,toast,esc});return}
 if(active==="dashboard")el.innerHTML=`<div class="page-head"><div><h2>Good day 👋</h2><p>Here's the group's financial overview.</p></div><button class="btn solid" data-add="contributions">＋ Record contribution</button></div><div class="stats"><div class="stat"><small>Registered members</small><strong>${records.members.length}</strong></div><div class="stat"><small>Total contributions</small><strong>${money(totalContrib())}</strong></div><div class="stat"><small>Loans issued</small><strong>${money(sum(records.loans)+members().reduce((n,m)=>n+m.loan,0))}</strong></div><div class="stat"><small>Transactions</small><strong>${records.transactions.length+records.contributions.length}</strong></div></div><div class="panel"><h3>Recent contributions</h3>${table("contributions",records.contributions.slice(-5).reverse())}</div>`;
-else if(active==="members")renderMembers(el);
+else if(active==="members"){renderMembers(el);loadMembers().then(()=>{if(active==="members"&&$("memberTable"))renderMemberTable()})}
 else if(active==="chairmen")renderChairmen(el);
 else if(active==="users")renderUsers(el);
 else if(active==="orgs")renderOrgs(el);
