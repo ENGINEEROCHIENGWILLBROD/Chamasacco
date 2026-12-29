@@ -111,11 +111,21 @@ function setRole(r){window.SUNRISE_ROLE=r;$("navUsers").classList.toggle("hidden
 function setOrg(me){window.ORG_NAME=me.org_name||"";const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
 function showLogin(){clearBrand();secretaryOff();membershipOff();hideMember();stopSync();document.getElementById("noticeArea")?.remove();document.getElementById("mfaForm").classList.add("hidden");document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 const MAINTENANCE_TEXT="The system is under maintenance. Please try again later.";
-async function underMaintenance(){if(!sb||demo||!user)return false;const id=user.id;
-const[mine,cfg]=await Promise.all([sb.rpc("my_maintenance"),sb.rpc("platform_config")]);
-let all=false;if(cfg.data?.maintenance){const{data}=await sb.rpc("my_access"),me=Array.isArray(data)?data[0]:data;all=me?.role!=="super_admin"}
-if(user?.id!==id||!(mine.data===true||all))return false;
-await blockClient(cfg.data?.maintenance_message||MAINTENANCE_TEXT);return true}
+/* true or false; null when it could not be checked */
+async function maintenanceOn(){const[mine,cfg]=await Promise.all([sb.rpc("my_maintenance"),sb.rpc("platform_config")]);
+if(mine.data===true)return true;
+if(cfg.data?.maintenance){const{data}=await sb.rpc("my_access"),me=Array.isArray(data)?data[0]:data;if(me?.role!=="super_admin")return true}
+return mine.error||cfg.error?null:false}
+async function underMaintenance(){if(!sb||demo||!user||document.getElementById("blockScreen"))return false;const id=user.id;
+if(await maintenanceOn()!==true||user?.id!==id)return false;
+const{data}=await sb.rpc("platform_config");await blockClient(data?.maintenance_message||MAINTENANCE_TEXT);return true}
+/* Keep the person signed in, and let them back in by itself when maintenance ends */
+function holdForMaintenance(reason){if(document.getElementById("blockScreen"))return;stopSync();
+const s=document.createElement("div");s.id="blockScreen";s.setAttribute("role","alertdialog");
+s.innerHTML=`<div class="block-sign">⛔</div><h1>MAINTENANCE</h1><p>${esc(reason)}</p><p class="block-ask">Please wait. You will be let back in automatically.</p><button type="button">Sign out</button>`;
+const timer=setInterval(async()=>{try{if(await maintenanceOn()===false){clearInterval(timer);location.reload()}}catch(e){console.warn(e)}},10000);
+s.querySelector("button").onclick=async()=>{clearInterval(timer);await sb.auth.signOut();location.reload()};
+document.body.append(s)}
 setInterval(()=>{if(!document.hidden)underMaintenance().catch(console.warn)},20000);
 async function enter(){
 const aal=(await sb.auth.mfa?.getAuthenticatorAssuranceLevel())?.data;
@@ -369,6 +379,7 @@ showNotices("chairman",d.notices)}
 const blockKinds=[[/^Your (account|organization) is suspended/,"SUSPENDED"],[/^Your organization is deactivated/,"DEACTIVATED"],[/^Your organization is pending/,"PENDING ACTIVATION"],[/^Your subscription has expired/,"SUBSCRIPTION EXPIRED"],[/^The platform is temporarily locked/,"LOCKDOWN"],[/^(Your account no longer|No organization)/,"ACCESS REMOVED"]];
 async function blockClient(reason){
 const title=blockKinds.find(([r])=>r.test(reason))?.[1]||"MAINTENANCE";
+if(title==="MAINTENANCE"&&await maintenanceOn()===true)return holdForMaintenance(reason);
 document.getElementById("blockScreen")?.remove();
 const s=document.createElement("div");s.id="blockScreen";s.setAttribute("role","alertdialog");
 s.innerHTML=`<div class="block-sign">⛔</div><h1>${title}</h1>${title==="MAINTENANCE"?`<p>${esc(reason)}</p>`:""}<p class="block-ask">Kindly contact your Super Admin</p><a href="tel:+254762517107">📞 Call: +254762517107</a><a href="whatsapp://send?phone=254718169936">💬 WhatsApp: +254718169936</a><button type="button">Try again</button>`;
