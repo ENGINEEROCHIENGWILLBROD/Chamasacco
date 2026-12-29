@@ -125,8 +125,6 @@ label.check{display:flex;align-items:center;gap:8px;margin:8px 0}label.check inp
 .content{padding:10px 14px}
 }
 
-/* Secretary and Treasurer sign out from the welcome heading, like members */
-.secretary .logout{display:none}
 .welcome-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
 .welcome-row h2{margin:0;min-width:0;overflow-wrap:anywhere}
 .welcome-row .btn{flex-shrink:0;white-space:nowrap}
