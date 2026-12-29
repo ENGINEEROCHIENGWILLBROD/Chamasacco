@@ -141,3 +141,10 @@ label.check{display:flex;align-items:center;gap:8px;margin:8px 0}label.check inp
 /* Super admin: own logo faded behind the pages */
 .superadmin .content::after{background-image:var(--mark,url(assets/superadmin-logo.png));opacity:.12}
 @media(min-width:851px){.superadmin .content::after{left:280px}}
+
+/* Other groups: their own logo and letterhead */
+.grp .content::after{content:"";position:fixed;top:76px;right:0;bottom:0;left:250px;background:center/min(64vmin,560px) no-repeat;background-image:var(--mark);opacity:.12;pointer-events:none;z-index:0}
+@media(max-width:850px){.grp .content::after{left:0}}
+.grp.nologo .content::after,.grp.nologo .side-brand img,.grp.nologo .lh-brand img{display:none}
+.lh-full{display:block;width:100%;max-height:220px;object-fit:contain}
+.grp.haslh .lh-brand,.grp.haslh .lh-contact{display:none}

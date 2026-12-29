@@ -1,3 +1,4 @@
+import{getBrand,statementPdf}from"./brand.js";
 import{withdrawPanel}from"./submissions.js";
 import{goalsPanel}from"./targets.js";
 import{supabaseConfig}from"./supabase-config.js";
@@ -13,14 +14,14 @@ const row=(a,b,c)=>`<div class="p-row"><span><b>${a}</b><small>${b}</small></spa
 const panel=(title,rows,none)=>`<div class="panel"><h3>${title}</h3>${rows.length?rows.join(""):`<p>${none}</p>`}</div>`;
 const note=a=>a.note?" · "+esc(a.note):"";
 const missed=s=>s.months.slice(0,s.year<new Date().getFullYear()?12:new Date().getMonth()).map((v,i)=>({i,v:Number(v)})).filter(x=>s.expected?x.v<s.expected:x.v===0);
-function statement(s){
-const rows=[["Savings statement",s.name,s.chama],["Total savings",s.total],["Deductions",s.deductions],[],["Month "+s.year,"Amount"],...s.months.map((v,i)=>[MON[i],v]),[],["Date","Type","Amount","Note"],...s.history.map(a=>[a.date,"Contribution",a.amount,a.note]),...s.moves.map(a=>[a.date,a.kind,a.amount,a.note])];
-download("savings-statement.csv",rows)}
-function download(name,rows){const csv=rows.map(r=>r.map(v=>{let t=String(v??"");if(/^[=+\-@]/.test(t))t="'"+t;return'"'+t.replace(/"/g,'""')+'"'}).join(",")).join("\n");
-const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+async function statement(sb,s){
+const rows=[["Total savings",kes(s.total)],["Deductions",kes(s.deductions)],["Monthly contributions "+s.year],...s.months.map((v,i)=>[MON[i],kes(v)]),["Contributions and movements"],["Date","Type","Amount","Note"],...s.history.map(a=>[a.date,"Contribution",kes(a.amount),a.note]),...s.moves.map(a=>[a.date,a.kind,kes(a.amount),a.note])];
+await statementPdf(await getBrand(sb,s.chama),"Savings statement",s.name,rows,"savings-statement.pdf")}
+async function loanStatement(sb,l){
+const rows=[["Outstanding balance",kes(l.balance)],["Applications"],["Applied","Amount","Months","Status"],...l.applications.map(a=>[a.created_at.slice(0,10),kes(a.amount),a.months,a.status]),["Repayments"],["Date","Amount","Note"],...l.repayments.map(r=>[r.date,kes(r.amount),r.note])];
+await statementPdf(await getBrand(sb,l.chama),"Loan statement",l.name,rows,"loan-statement.pdf")}
 const schedule=a=>{const n=a.months,total=Number(a.approved_amount),part=Math.floor(total/n),d0=new Date(a.decided_at);
 return Array.from({length:n},(_,i)=>{const d=new Date(d0.getFullYear(),d0.getMonth()+i+2,0);d.setDate(Math.min(d0.getDate(),d.getDate()));return{date:d.toLocaleDateString("en-CA"),amount:i===n-1?total-part*(n-1):part}})};
-function loanStatement(l){download("loan-statement.csv",[["Loan statement",l.name,l.chama],["Outstanding balance",l.balance],[],["Applied","Amount","Months","Status","Approved"],...l.applications.map(a=>[a.created_at.slice(0,10),a.amount,a.months,a.status,a.approved_amount]),[],["Repayment date","Amount","Note"],...l.repayments.map(r=>[r.date,r.amount,r.note])])}
 function loansView(l){const ok=l.applications.find(a=>a.status==="approved"),pending=l.applications.some(a=>a.status==="pending");
 return`<div class="stat"><small>Outstanding balance</small><strong>${kes(l.balance)}</strong><small>${ok?"Latest approved: "+kes(ok.approved_amount):""}</small></div>
 <div class="panel"><h3>Apply for a loan</h3>${pending?"<p>Your application is awaiting a decision.</p>":`<form id="loanForm" class="form-grid"><label>Amount (KES)<input name="amount" type="number" min="1" required></label><label>Months to repay<input name="months" type="number" min="1" max="36" step="1" required></label><label>Purpose<input name="purpose" maxlength="300"></label><button class="btn solid">Submit application</button></form>`}<p id="loanMsg"></p></div>
@@ -145,8 +146,8 @@ el.style.cssText="max-width:720px;margin:0 auto;padding:16px";
 const ic={save:"M3 7h15v4M3 7v12h18v-8H5a2 2 0 010-4l11-3v3M16 15h2",loan:"M3 17h4l5 2 8-4M7 17v-4h4l3 2M15 3v8M18 5h-5l4 4h-5",doc:"M6 3h9l4 4v14H6zM9 11h7M9 15h7",news:"M3 10v4h4l9 5V5l-9 5zM19 9v6",meet:"M4 5h16v16H4zM4 10h16M8 3v4M16 3v4",me:"M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0",help:"M4 14v-2a8 8 0 0116 0v2M4 14h4v5H4zM16 14h4v5h-4z",pay:"M3 6h18v12H3zM3 10h18",home:"M3 11l9-8 9 8M6 10v11h12V10"};
 const svg=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ic[n]}"/></svg>`;
 const tile=(tab,icon,color,title,sub)=>`<button type="button" class="mt" ${tab?`data-tab="${tab}"`:"data-statement"}><i style="background:${color}">${svg(icon)}</i><span><b>${title}</b><small>${sub}</small></span><em>›</em></button>`;
-const own=/^sunrise 360/i.test(d.chama),contact=own?document.querySelector(".lh-contact")?.outerHTML||"":"";
-const head=own?`<img src="assets/sunrise360-logo.png" alt=""><div class="mb"><b>SUNRISE 360</b><span>DEVELOPMENT GROUP</span><small>TOGETHER WE GROW</small></div>${contact}`:`<div class="mb"><b>${esc(d.chama)}</b></div>`;
+const brand=await getBrand(sb,d.chama),own=brand.founder,contact=own?document.querySelector(".lh-contact")?.outerHTML||"":"";
+const head=own?`<img src="assets/sunrise360-logo.png" alt=""><div class="mb"><b>SUNRISE 360</b><span>DEVELOPMENT GROUP</span><small>TOGETHER WE GROW</small></div>${contact}`:brand.letterhead?`<img src="${brand.letterhead}" alt="${esc(d.chama)}" style="width:100%;height:auto;max-height:200px">`:`${brand.logo?`<img src="${brand.logo}" alt="">`:""}<div class="mb"><b>${esc(d.chama)}</b><small>${esc(brand.tagline)}</small><small>${esc(brand.contact[0])}</small></div>`;
 const seen=au?.last_sign_in_at?new Date(au.last_sign_in_at).toLocaleString("en-KE",{dateStyle:"medium",timeStyle:"short"}):"";
 el.innerHTML=`<style>
 body{background:#f4f7fc}#memberView{color:#08245c;padding-bottom:100px!important}
@@ -163,6 +164,7 @@ ${own?"":`body{background:#f1f6f3}#memberView{color:#0b3d24}
 .gs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}.gs div{border-radius:14px;padding:16px;color:#fff;background:#08522f}.gs strong{display:block;font-size:24px;margin:8px 0}.gs .y{background:#e3b62f;color:#2b2200}.gs .r{background:#b33626}
 .mt{color:#0b3d24}.mt i{background:#08522f!important}.mr header,.mn{background:#08522f}.mr header button{color:#f5cf55}.mn .on{background:#fff;color:#08522f}
 @media(min-width:900px){#memberView{margin-left:220px!important;padding-bottom:24px!important}.mn{right:auto;top:0;width:200px;flex-direction:column;justify-content:flex-start;gap:6px;padding:24px 10px}.mn button{flex:none;display:flex;gap:10px;align-items:center;padding:12px;font-size:14px}.mn svg{margin:0}}`}
+${!own&&brand.logo?`body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(${brand.logo}) center/70% auto no-repeat;opacity:.09}`:""}
 ${own?`#memberView{padding-bottom:calc(175px + env(safe-area-inset-bottom,0px))!important}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(assets/sunrise360-logo.png) center/70% auto no-repeat;opacity:.07}
 .mn.sun{flex-wrap:wrap;background:#101233;padding-top:0;padding-left:0;padding-right:0}.mn.sun .on{color:#101233;background:#e0ac10}
@@ -192,6 +194,6 @@ f.onsubmit=async e=>{e.preventDefault();const v=new FormData(f);if(v.get("new")!
 el.querySelector("#others").onclick=async()=>{const{error}=await sb.auth.signOut({scope:"others"});msg(error?error.message:"Other devices have been signed out. It can take up to an hour to apply.")}}
 el.querySelectorAll("[data-rsvp]").forEach(b=>b.onclick=async()=>{const id=b.dataset.rsvp,yes=!!b.dataset.yes;const{error}=await sb.rpc("member_rsvp",{p_meeting:id,p_attending:yes});if(error)return alert(error.message);el.querySelectorAll(`[data-rsvp="${id}"]`).forEach(x=>x.className="btn "+(!!x.dataset.yes===yes?"solid":"outline"))});
 if(p){const send=f=>f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;const v=new FormData(f);const{error}=await sb.rpc("member_submit_payment",{p_purpose:v.get("purpose")||"issue",p_amount:Number(v.get("amount")),p_code:v.get("code")||"",p_date:v.get("date"),p_note:v.get("note")||""});if(!error)return location.reload();el.querySelector("#payMsg").textContent=error.message;b.disabled=false};send(el.querySelector("#payForm"));send(el.querySelector("#issueForm"))}
-if(l){el.querySelector("#loanStatement").onclick=()=>loanStatement(l);const f=el.querySelector("#loanForm");if(f)f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;const v=new FormData(f);const{error}=await sb.rpc("member_apply_loan",{p_amount:Number(v.get("amount")),p_months:Number(v.get("months")),p_purpose:v.get("purpose")});if(!error)return location.reload();el.querySelector("#loanMsg").textContent=error.message;b.disabled=false}}
-if(s)el.querySelector("#statement").onclick=()=>statement(s);
+if(l){el.querySelector("#loanStatement").onclick=()=>loanStatement(sb,l).catch(e=>alert("Statement failed: "+e.message));const f=el.querySelector("#loanForm");if(f)f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;const v=new FormData(f);const{error}=await sb.rpc("member_apply_loan",{p_amount:Number(v.get("amount")),p_months:Number(v.get("months")),p_purpose:v.get("purpose")});if(!error)return location.reload();el.querySelector("#loanMsg").textContent=error.message;b.disabled=false}}
+if(s)el.querySelector("#statement").onclick=()=>statement(sb,s).catch(e=>alert("Statement failed: "+e.message));
 return true}

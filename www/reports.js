@@ -1,6 +1,6 @@
 /* PDF and Excel reports. money: Chairman's rows, or null for the Secretary. */
 const MARK=["present","absent","apology"];
-function save(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+import{saveFile as save}from"./brand.js";
 export function excel(title,rows){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),"Report");
 save(new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})]),title+".xlsx")}
 /* Small text-only PDF, so it works offline with no extra library. */
