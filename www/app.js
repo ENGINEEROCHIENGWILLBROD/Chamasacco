@@ -110,10 +110,18 @@ box.innerHTML=`<div class="stats">${card("▦","c1","Total Groups & Saccos",d.to
 function setRole(r){window.SUNRISE_ROLE=r;$("navUsers").classList.toggle("hidden",r!=="chairman");setBrand(r==="super_admin");$("navChairmen").classList.toggle("hidden",r!=="super_admin");$("navOrgs").classList.toggle("hidden",r!=="super_admin");$("navSubs").classList.toggle("hidden",r!=="super_admin");$("navSms").classList.toggle("hidden",r!=="super_admin");$("navUsage").classList.toggle("hidden",r!=="super_admin");$("navSecurity").classList.toggle("hidden",r!=="super_admin");$("navLogs").classList.toggle("hidden",r!=="super_admin");$("navNotices").classList.toggle("hidden",r!=="super_admin");$("navProfile").classList.toggle("hidden",r!=="super_admin");$("navRegister").classList.toggle("hidden",r!=="super_admin");$("navClear").classList.toggle("hidden",r!=="super_admin");arrangeMenu(r==="super_admin")}
 function setOrg(me){window.ORG_NAME=me.org_name||"";const other=me.role==="chairman"&&!!me.org_name&&!me.is_founder;$("appView").classList.toggle("otherorg",other);if(other){document.querySelector(".side-brand b").textContent=me.org_name}}
 function showLogin(){clearBrand();secretaryOff();membershipOff();hideMember();stopSync();document.getElementById("noticeArea")?.remove();document.getElementById("mfaForm").classList.add("hidden");document.getElementById("appView").classList.remove("otherorg");$("sidebar").classList.remove("open");user=null;setRole(null);active="dashboard";records={members:[],contributions:[],loans:[],transactions:[]};closeModal();document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===active));$("loginForm").reset();$("newPassForm").reset();$("newPassForm").classList.add("hidden");$("profileForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
+const MAINTENANCE_TEXT="The system is under maintenance. Please try again later.";
+async function underMaintenance(){if(!sb||demo||!user)return false;const id=user.id;
+const[mine,cfg]=await Promise.all([sb.rpc("my_maintenance"),sb.rpc("platform_config")]);
+let all=false;if(cfg.data?.maintenance){const{data}=await sb.rpc("my_access"),me=Array.isArray(data)?data[0]:data;all=me?.role!=="super_admin"}
+if(user?.id!==id||!(mine.data===true||all))return false;
+await blockClient(cfg.data?.maintenance_message||MAINTENANCE_TEXT);return true}
+setInterval(()=>{if(!document.hidden)underMaintenance().catch(console.warn)},20000);
 async function enter(){
 const aal=(await sb.auth.mfa?.getAuthenticatorAssuranceLevel())?.data;
 if(aal&&aal.nextLevel==="aal2"&&aal.currentLevel!=="aal2"){$("appView").classList.add("hidden");$("authView").classList.remove("hidden");$("loginForm").classList.add("hidden");$("mfaForm").classList.remove("hidden");return}
 $("mfaForm").classList.add("hidden");$("loginForm").classList.remove("hidden");
+if(await underMaintenance())return;
 const id=user.id,key="sunrise360_role_"+id;
 const{data,error}=await sb.rpc("my_access");
 if(user?.id!==id)return;
@@ -447,6 +455,7 @@ el.innerHTML=`<div class="page-head"><div><h2>System Configuration</h2><p>Settin
 const box=$("config");let saved;
 try{saved=await rpc("platform_config")}catch(x){box.innerHTML=`<div class="panel">${esc(x.message)}</div>`;return}
 config=saved||{};let logo=config.logo||"";
+let groups=[],down=[];try{[groups,down]=await Promise.all([rpc("org_list"),rpc("maintenance_orgs")])}catch(x){toast(x.message)}
 const t0=Date.now();
 const[db,storage,auth]=await Promise.all([sb.rpc("is_locked").then(r=>!r.error,()=>false),sb.storage.listBuckets().then(r=>!r.error,()=>false),fetch(supabaseConfig.url+"/auth/v1/settings",{headers:{apikey:supabaseConfig.anonKey}}).then(r=>r.json()).catch(()=>null)]);
 if(!box.isConnected)return;
@@ -456,7 +465,7 @@ const row=(l,ok,note)=>`<div class="p-row"><span><i class="dot ${ok?"ok":"bad"}"
 box.innerHTML=`<form id="configForm"><div class="p-grid three">
 <div class="panel"><h3>Name &amp; logo</h3>${text("name","Platform name",config.name||"Groups & Saccos")}<label>Platform logo<input type="file" name="logo" accept="image/*"></label><img class="logo-preview" id="logoPreview" alt="Platform logo" src="${esc(logo||"assets/superadmin-logo.png")}">${text("support_email","Support email",config.support_email,'type="email"')}${text("support_phone","Support phone",config.support_phone,'type="tel"')}</div>
 <div class="panel"><h3>Password policy</h3>${text("min_length","Minimum length",config.min_length||8,'type="number" min="8" max="64"')}${check("need_upper","Require a capital letter",config.need_upper)}${check("need_number","Require a number",config.need_number)}<h3>Default account settings</h3>${text("temp_days","Temporary password lasts (days)",config.temp_days||7,'type="number" min="1" max="30"')}<label>Default role<select name="default_role">${opts(["Chairman","Secretary","Treasurer"],config.default_role||"Chairman")}</select></label><label>Default plan<select name="default_plan">${opts(["Free","Basic","Premium","Enterprise"],config.default_plan||"Free")}</select></label></div>
-<div class="panel"><h3>Maintenance mode</h3>${check("maintenance","Turn on maintenance mode",config.maintenance)}<p class="p-none">Clients are signed out and blocked. You keep access.</p><label>Message to clients<textarea name="maintenance_message" rows="3">${esc(config.maintenance_message||"")}</textarea></label></div></div>
+<div class="panel"><h3>Maintenance mode</h3>${check("maintenance","All groups and saccos",config.maintenance)}<p class="p-none">Or tick only the groups to put under maintenance:</p>${groups.map(o=>`<label class="check"><input type="checkbox" name="downOrg" value="${esc(o.id)}"${down.includes(o.id)?" checked":""}> ${esc(o.name)}</label>`).join("")}<p class="p-none">Chairman, Secretary, Treasurer and members are signed out and blocked. You keep access.</p><label>Message to clients<textarea name="maintenance_message" rows="3">${esc(config.maintenance_message||"")}</textarea></label></div></div>
 <button class="btn solid">Save settings</button></form>
 <div class="p-grid three"><div class="panel"><h3>Configuration status</h3>${row("Database",db,db?"Connected · "+(Date.now()-t0)+" ms":"Not responding")}${row("File storage",storage,storage?"Connected":"Not responding")}</div>
 <div class="panel"><h3>Authentication &amp; email</h3>${auth?row("Public sign-up",auth.disable_signup,auth.disable_signup?"Off (recommended)":"On: turn it off")+row("Email sign-in",auth.external?.email,auth.external?.email?"Enabled":"Disabled"):row("Sign-in service",false,"Not responding")}<p class="p-none">Email sending is set up on the server. Keys are never stored in the app.</p></div>
@@ -464,7 +473,7 @@ box.innerHTML=`<form id="configForm"><div class="p-grid three">
 const form=$("configForm"),f=form.elements;
 f.logo.onchange=async()=>{if(!f.logo.files[0])return;try{logo=await shrinkImage(f.logo.files[0]);$("logoPreview").src=logo}catch(x){toast(x.message)}};
 form.onsubmit=async e=>{e.preventDefault();const next={name:f.name.value.trim(),logo,support_email:f.support_email.value,support_phone:f.support_phone.value,min_length:Number(f.min_length.value),need_upper:f.need_upper.checked,need_number:f.need_number.checked,temp_days:Number(f.temp_days.value),default_role:f.default_role.value,default_plan:f.default_plan.value,maintenance_message:f.maintenance_message.value};
-try{await rpc("config_save",{p_config:next,p_maintenance:f.maintenance.checked});config={...next,maintenance:f.maintenance.checked};setBrand(true);toast("Settings saved")}catch(x){toast(x.message)}};
+try{await rpc("config_save",{p_config:next,p_maintenance:f.maintenance.checked});await rpc("maintenance_set",{p_orgs:[...form.querySelectorAll("[name=downOrg]:checked")].map(x=>x.value)});config={...next,maintenance:f.maintenance.checked};setBrand(true);toast("Settings saved")}catch(x){toast(x.message)}};
 $("backupBtn").onclick=async e=>{e.target.disabled=true;try{const data=await rpc("platform_backup"),link=document.createElement("a");link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));link.download="platform-backup-"+new Date().toLocaleDateString("en-CA")+".json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);toast("Backup downloaded")}catch(x){toast(x.message)}e.target.disabled=false}}
 
 /* ---------- Super admin: chairman accounts ---------- */
