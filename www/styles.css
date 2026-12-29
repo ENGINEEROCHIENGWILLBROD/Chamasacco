@@ -148,3 +148,7 @@ label.check{display:flex;align-items:center;gap:8px;margin:8px 0}label.check inp
 .grp.nologo .content::after,.grp.nologo .side-brand img,.grp.nologo .lh-brand img{display:none}
 .lh-full{display:block;width:100%;max-height:220px;object-fit:contain}
 .grp.haslh .lh-brand,.grp.haslh .lh-contact{display:none}
+
+/* Show the faded centre logo (an older rule above hides it) */
+.superadmin .content::after{display:block;opacity:.14}
+.grp:not(.nologo) .content::after,.grp:not(.nologo) .side-brand img,.grp:not(.nologo) .lh-brand img{display:block}
