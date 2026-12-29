@@ -30,7 +30,7 @@ ${panel("Repayment history",l.repayments.map(r=>row(day(r.date),note(r),kes(r.am
 <p><button class="btn outline" id="loanStatement">Download loan statement</button></p>`}
 export async function loanRequests(sb,el,toast){const box=document.createElement("div");el.appendChild(box);
 const{data,error}=await sb.from("loan_applications").select("*,members(name)").eq("status","pending").order("created_at");
-if(error||!box.isConnected)return;
+const{data:mine}=await sb.rpc("my_member_id");if(error||!box.isConnected)return;if(mine)data.splice(0,data.length,...data.filter(a=>a.member_id!==mine));
 box.innerHTML=`<div class="panel"><h3>Loan applications</h3>${data.length?data.map(a=>`<div class="p-row"><span><b>${esc(a.members?.name)}</b><small>${kes(a.amount)} · ${a.months} months${a.purpose?" · "+esc(a.purpose):""}</small></span><span><input type="number" min="1" value="${a.amount}" data-amt="${a.id}" aria-label="Approved amount" style="width:110px"> <button class="btn solid" data-id="${a.id}" data-d="approved">Approve</button> <button class="btn outline" data-id="${a.id}" data-d="rejected">Reject</button></span></div>`).join(""):"<p>No pending applications.</p>"}</div>`;
 box.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{const a=data.find(x=>x.id===b.dataset.id),change={status:b.dataset.d,decided_at:new Date().toISOString()};
 if(change.status==="approved"){change.approved_amount=Number(box.querySelector(`[data-amt="${a.id}"]`).value);if(!(change.approved_amount>0))return toast("Enter a valid amount")}
@@ -46,7 +46,7 @@ ${panel("Rejected",p.payments.filter(a=>a.status==="rejected").map(item),"None."
 <div class="panel"><h3>Report an incorrect payment</h3><form id="issueForm" class="form-grid"><label>What is wrong? Include the code, amount and date<input name="note" maxlength="300" required></label><button class="btn outline">Send report</button></form></div><p id="payMsg"></p>`}
 export async function paymentRequests(sb,el,toast){const box=document.createElement("div");el.appendChild(box);
 const[{data,error},info]=await Promise.all([sb.from("member_payments").select("*,members(name)").eq("status","pending").order("created_at"),sb.from("organizations").select("pay_instructions").limit(1)]);
-if(error||!box.isConnected)return;
+const{data:mine}=await sb.rpc("my_member_id");if(error||!box.isConnected)return;if(mine)data.splice(0,data.length,...data.filter(a=>a.member_id!==mine));
 box.innerHTML=`<div class="panel"><h3>Payments to confirm</h3>${data.length?data.map(a=>row(esc(a.members?.name)+" · "+label[a.purpose],kes(a.amount)+" · "+esc(a.code||"")+" · "+day(a.paid_on)+(a.issue?" · "+esc(a.issue):""),`<button class="btn solid" data-id="${a.id}" data-d="confirmed">${a.purpose==="issue"?"Resolved":"Confirm"}</button> <button class="btn outline" data-id="${a.id}" data-d="rejected">Reject</button>`)).join(""):"<p>Nothing waiting.</p>"}</div>
 <div class="panel"><h3>Payment instructions for members</h3><textarea rows="3" style="width:100%" placeholder="Paybill or till number, account, steps">${esc(info.data?.[0]?.pay_instructions||"")}</textarea><button class="btn outline" data-save>Save instructions</button></div>`;
 const call=async(n,a)=>{const{error}=await sb.rpc(n,a);toast(error?error.message:"Saved");return!error};
@@ -123,11 +123,11 @@ ${panel("Missed or short contributions",missed(s).map(x=>row(MON[x.i]+" "+s.year
 ${panel("Monthly contributions "+s.year,s.months.map((v,i)=>row(MON[i],"",kes(v))),"")}
 ${panel("Deposits and withdrawals",s.moves.map(a=>row(a.kind==="deposit"?"Deposit":"Withdrawal",day(a.date)+note(a),kes(a.amount))),"None yet.")}
 ${panel("Contribution history",s.history.map(a=>row(day(a.date),"Contribution"+note(a),kes(a.amount))),"No dated entries yet.")}`}
-export async function showMember(sb){
+export async function showMember(sb,opts={}){
 const{data:d,error}=await sb.rpc("member_dashboard");
 if(error||!d)return false;
 const{data:{user:au}}=await sb.auth.getUser();
-if(au?.user_metadata?.temp){firstPassword(sb);return true}
+if(!opts.back&&au?.user_metadata?.temp){firstPassword(sb);return true}
 const{data:s}=await sb.rpc("member_savings");
 if(s)d.savings=s.total;
 const{data:l}=await sb.rpc("member_loans");
@@ -170,7 +170,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(assets/
 .brand p{display:flex;align-items:center;justify-content:center;gap:12px;margin:-1px 0 0;padding:0 16px 6px;background:#171a45;font:italic 700 19px Georgia,serif}
 .brand p::before,.brand p::after{content:"";width:60px;height:2px;background:#9c2f62}`:""}
 </style><div class="mh">${head}</div>
-<div class="mw"><div><b>Welcome back,</b><h2>${esc(d.name)}</h2><i>Your group account overview</i></div><div><button class="btn outline" id="memberOut">Sign out</button></div></div>
+<div class="mw"><div><b>Welcome back,</b><h2>${esc(d.name)}</h2><i>Your group account overview</i></div><div>${opts.back?`<button type="button" class="btn solid" id="memberBack">← ${esc(opts.backLabel)}</button> `:""}<button class="btn outline" id="memberOut">Sign out</button></div></div>
 ${seen?`<small>Signed in: ${seen}</small>`:""}
 ${(n||[]).filter(a=>a.kind==="emergency").slice(0,1).map(notice).join("")}<div id="tabHome">
 ${own?`<div class="mc"><div>Total savings<strong>${kes(d.savings)}</strong><small>Contributions: ${kes(d.contributions)} · Loan: ${kes(d.loan)}</small></div><div><small>Next contribution due</small><br><b>${d.due_date?day(d.due_date):"Not set"}</b><br><button type="button" data-statement>View statement</button></div></div>`:`<div class="gs"><div>Total savings<strong>${kes(d.savings)}</strong>After deductions</div><div class="y">Next contribution<strong>${d.due_date?day(d.due_date):"Not set"}</strong>${d.due_amount?kes(d.due_amount):""}</div><div>Contributions<strong>${kes(d.contributions)}</strong>To date</div><div class="r">Outstanding loan<strong>${kes(d.loan)}</strong>Balance</div></div>`}
@@ -183,7 +183,8 @@ goalsPanel(sb,el.querySelector("#tabSave"));
 minutesPanel(sb,el.querySelector("#tabMeet"),()=>{},"member");eventsPanel(sb,el.querySelector("#tabMeet"),()=>{},"member");electionsPanel(sb,el.querySelector("#tabMeet"),()=>{},"member");
 el.querySelectorAll("[data-statement]").forEach(b=>b.onclick=()=>el.querySelector("#statement")?.click());
 el.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{el.querySelectorAll(".mn button").forEach(x=>x.classList.toggle("on",x.dataset.tab===b.dataset.tab));scrollTo(0,0)}));
-el.querySelector("#memberOut").onclick=async()=>{await sb.auth.signOut();location.reload()};
+if(opts.back)el.querySelector("#memberBack").onclick=opts.back;
+el.querySelector("#memberOut").onclick=async()=>{sessionStorage.removeItem("sunrise360_my_membership");await sb.auth.signOut();location.reload()};
 el.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{el.querySelector("#tabHome").hidden=b.dataset.tab!=="home";el.querySelector("#tabSave").hidden=b.dataset.tab!=="save";el.querySelector("#tabLoan").hidden=b.dataset.tab!=="loan";el.querySelector("#tabPay").hidden=b.dataset.tab!=="pay";el.querySelector("#tabNews").hidden=b.dataset.tab!=="news";el.querySelector("#tabMeet").hidden=b.dataset.tab!=="meet";el.querySelector("#tabMe").hidden=b.dataset.tab!=="me";el.querySelector("#tabHelp").hidden=b.dataset.tab!=="help"});
 if(h){const f=el.querySelector("#helpForm");f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;const v=new FormData(f);const{error}=await sb.rpc("member_request",{p_kind:v.get("kind"),p_message:v.get("message")});b.disabled=false;if(!error)f.reset();el.querySelector("#helpMsg").textContent=error?error.message:"Sent. Replies appear here after you reopen the app."}}
 if(u){const msg=t=>el.querySelector("#pwMsg").textContent=t,f=el.querySelector("#pwForm");

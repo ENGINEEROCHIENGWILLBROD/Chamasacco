@@ -5,7 +5,8 @@ import{attendancePanel}from"./attendance.js";
 import{electionsPanel}from"./elections.js";
 import{eventsPanel,auditPanel}from"./events.js";
 import{recordsPanel}from"./records.js";
-/* Secretary portal, stage 1. Only personal details are read here, never money columns. */
+import{officerApprovals}from"./officer.js";
+/* Secretary portal, stage 1. The group screens read personal details only, never money columns. */
 const PAGES=[["dashboard","Dashboard"],["members","Members"],["meetings","Meetings"],["attendance","Attendance"],["minutes","Meeting Minutes"],["documents","Documents"],["letters","Correspondence"],["events","Events"],["elections","Elections"],["audit","Audit Log"],["settings","Settings"],["news","Announcements"],["requests","Member Requests"],["reports","Reports"]];
 const FIELDS=[["name","Full name"],["phone","Phone"],["id_number","ID number"],["area","Area"],["kin","Next of kin"],["kinPhone","Next of kin phone"]];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -55,4 +56,5 @@ el.querySelector("[type=search]").oninput=e=>draw(e.target.value);el.querySelect
 const[mt,an,rq]=await Promise.all([sb.from("meetings").select("title,meet_at").gte("meet_at",new Date().toISOString()).order("meet_at").limit(5),sb.from("announcements").select("title,created_at").order("created_at",{ascending:false}).limit(5),sb.from("member_requests").select("id").eq("status","open")]);
 const stat=(l,v)=>`<div class="stat"><small>${l}</small><strong>${v}</strong></div>`,rows=(r,d)=>r.error?"<p>Could not load.</p>":r.data.map(x=>`<div class="p-row"><span><b>${esc(x.title)}</b><small>${day(x[d])}</small></span></div>`).join("")||"<p>Nothing yet.</p>";
 el.innerHTML=`<div class="welcome-row"><h2>Welcome, ${esc(name)}</h2><button type="button" class="btn outline" data-signout>Sign out</button></div><div class="stats">${stat("Registered members",list.length)}${stat("Upcoming meetings (next 5)",mt.error?"-":mt.data.length)}${stat("Open member requests",rq.error?"-":rq.data.length)}</div><div class="panel"><h3>Upcoming meetings</h3>${rows(mt,"meet_at")}</div><div class="panel"><h3>Latest announcements</h3>${rows(an,"created_at")}</div>`;
+officerApprovals(sb,el,toast);
 }catch(x){el.innerHTML=`<p>Could not load: ${esc(x.message)}</p>`}}

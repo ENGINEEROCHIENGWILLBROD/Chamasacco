@@ -13,6 +13,7 @@ export async function submissionsPage(sb,el,toast){
 el.innerHTML="<p>Loading…</p>";
 const[a,b]=await Promise.all([sb.rpc("tr_payments"),sb.rpc("tr_loans")]);
 if(a.error||b.error){el.innerHTML=`<p>Could not load: ${esc((a.error||b.error).message)}</p>`;return}
+const{data:mine}=await sb.rpc("my_member_id");if(mine)a.data=a.data.filter(p=>p.member_id!==mine);
 const running=b.data.loans.filter(l=>l.status==="disbursed");
 el.innerHTML=`<h2>Member Payments</h2><div class="panel">${a.data.map(p=>`<div data-id="${esc(p.id)}"><p><b>${esc(p.member)}</b> · ${p.purpose==="issue"?"Problem reported":kes(p.amount)+" · "+p.purpose+" · "+esc(p.code)+" · "+p.paid_on}${p.issue?"<br>"+esc(p.issue):""}</p><div class="form-grid">${p.purpose==="contribution"?`<label>Category<select data-c><option>Monthly</option><option>Special</option><option>Development</option><option>Welfare</option><option>Registration fee</option></select></label>`:""}${p.purpose==="repayment"?`<label>Loan<select data-l><option value="">Select loan</option>${running.filter(l=>l.member_id===p.member_id).map(l=>`<option value="${esc(l.id)}">${kes(l.principal)} · balance ${kes(l.total-l.paid)}</option>`).join("")}</select></label>`:""}<label>Reason (to reject)<input data-why maxlength="300"></label><button class="btn solid" data-ok="1">${p.purpose==="issue"?"Resolved":"Confirm"}</button><button class="btn outline" data-ok="">Reject</button></div></div>`).join("")||"<p>Nothing waiting.</p>"}</div>`;
 messagesPanel(sb,el,toast);
