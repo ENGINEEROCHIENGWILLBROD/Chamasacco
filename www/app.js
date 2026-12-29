@@ -1,4 +1,4 @@
-import{membershipNav,membershipOff,forgetMembership,officerApprovals}from"./officer.js";
+import{membershipNav,membershipOff,forgetMembership,officerApprovals,leaderUnlock}from"./officer.js";
 import{showMember,hideMember,loanRequests,paymentRequests,announcementAdmin,meetingAdmin,requestAdmin,memberRegister,loginId}from"./member.js";
 import{supabaseConfig}from"./supabase-config.js";
 import{minutesPanel}from"./minutes.js";
@@ -480,6 +480,7 @@ const body=list.lastElementChild;
 const load=async()=>{const{data,error}=await sb.rpc("chairman_users");
 body.innerHTML=error?`<p class="p-none">${esc(error.message)}</p>`:data.length?data.map(m=>`<p class="d-row"><span>${esc(m.name)}<br><small>${esc(m.phone)}</small></span><b style="color:${m.signed_in?"#047857":"#b45309"}">${m.signed_in?"✓ Successful":"Awaiting first login"}</b></p>`).join(""):'<p class="p-none">No members registered yet.</p>'};
 await memberRegister(sb,el,org,load);
+if(el.isConnected&&active==="users")leaderUnlock(sb,el,el.lastElementChild,toast,load);
 if(active!=="users"||!el.isConnected)return;
 el.append(list);load();
 const timer=setInterval(()=>{if(active!=="users"||!list.isConnected||window.SUNRISE_ROLE!=="chairman")return clearInterval(timer);load()},20000)}
