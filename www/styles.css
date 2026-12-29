@@ -137,3 +137,7 @@ label.check{display:flex;align-items:center;gap:8px;margin:8px 0}label.check inp
 @media(max-width:900px){#appView:not(.superadmin):not(.otherorg) .brand-footer{left:0}}
 /* Little height, for example with the keyboard open: give the space back to the form */
 @media(max-height:500px){#appView:not(.superadmin):not(.otherorg) .brand-footer{position:relative;left:0}#appView:not(.superadmin):not(.otherorg) .content{padding-bottom:20px}}
+
+/* Super admin: own logo faded behind the pages */
+.superadmin .content::after{background-image:var(--mark,url(assets/superadmin-logo.png));opacity:.12}
+@media(min-width:851px){.superadmin .content::after{left:280px}}

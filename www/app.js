@@ -85,7 +85,7 @@ document.querySelectorAll(".side-brand img,.lh-brand img").forEach(i=>{i.src=log
 document.querySelector(".side-brand b").textContent=boss?(config.name||"Groups & Saccos"):"Sunrise 360";
 document.querySelector(".side-brand small").textContent=boss?"Super Admin Control Panel":"Group Management";
 document.querySelector(".owner-badge")?.remove();if(boss)document.querySelector(".side-brand").insertAdjacentHTML("beforeend",'<span class="owner-badge">Owner</span>');
-$("appView").classList.toggle("superadmin",boss);
+$("appView").classList.toggle("superadmin",boss);if(boss&&config.logo)$("appView").style.setProperty("--mark",`url("${config.logo}")`);else $("appView").style.removeProperty("--mark");
 for(const p of ["members","contributions","loans","transactions","reports"])document.querySelector(`[data-page="${p}"]`).classList.toggle("hidden",boss);
 document.querySelector(".topbar small").textContent=boss?"Platform Control":"Sunrise 360 Development Group"}
 
